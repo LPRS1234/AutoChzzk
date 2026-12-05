@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "AutoChzzk 2.5.0 코드 구조",
+    "locale": "ko",
+    "output": "autochzzk-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/LPRS1234/AutoChzzk.git",
+      "revision": "46e72cba15ddd9af2947a31980a75e96728c974b"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "desktop",
+      "type": "frontend",
+      "label": "Windows 앱",
+      "sublabel": "Tkinter · AutoChzzkApp",
+      "explanation": "메인 스레드는 창, 채널 목록, 감지 설정을 관리합니다. _monitor()는 확인할 채널을 골라 조회를 맡기고, 결과가 돌아오면 화면을 갱신한 뒤 탭 명령이 필요한지 판단합니다. Chrome 프로필을 선택하면 앱이 해당 프로필의 확장 프로그램과 연동합니다.",
+      "sources": [
+        {
+          "path": "autochzzk.py",
+          "line": 1670,
+          "end_line": 1687,
+          "label": "Windows 실행 진입점"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 85,
+          "end_line": 140,
+          "label": "초기화 및 화면 구성"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 1453,
+          "end_line": 1510,
+          "label": "조회 예약과 상태 전환"
+        }
+      ]
+    },
+    {
+      "id": "lookups",
+      "type": "backend",
+      "label": "백그라운드 조회",
+      "sublabel": "LookupPool · 동시 최대 4개",
+      "explanation": "작업 스레드가 채널 이름과 방송 정보를 가져옵니다. LookupPool은 같은 조회가 겹치지 않게 하며, 결과 또는 오류를 큐에 넣습니다. 메인 스레드가 그 큐에서 결과를 꺼내 처리합니다.",
+      "sources": [
+        {
+          "path": "autochzzk_core/monitor.py",
+          "line": 8,
+          "end_line": 35,
+          "label": "작업 스레드와 결과 큐"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 1139,
+          "end_line": 1143,
+          "label": "채널 이름 조회 예약"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 1494,
+          "end_line": 1510,
+          "label": "방송 조회 예약"
+        }
+      ]
+    },
+    {
+      "id": "chzzk",
+      "type": "external",
+      "label": "치지직 API",
+      "sublabel": "채널 · 방송 상태 · 통나무",
+      "explanation": "Python 앱은 채널 이름과 방송 상태를 조회합니다. Chrome 확장 프로그램은 선택된 프로필의 치지직 세션으로 통나무 파워를 조회합니다. 조회에 실패하거나 값을 확인할 수 없으면 화면에 ‘통나무 —’가 표시됩니다.",
+      "sources": [
+        {
+          "path": "autochzzk_core/chzzk_api.py",
+          "line": 32,
+          "end_line": 65,
+          "label": "채널 이름과 방송 상태"
+        },
+        {
+          "path": "chrome_extension/background.js",
+          "line": 139,
+          "end_line": 176,
+          "label": "통나무 파워 조회"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 1176,
+          "end_line": 1187,
+          "label": "통나무 파워 표시"
+        }
+      ]
+    },
+    {
+      "id": "bridge",
+      "type": "backend",
+      "label": "앱의 로컬 서버",
+      "sublabel": "127.0.0.1 · ChromeTabState",
+      "explanation": "확장 프로그램이 주기적으로 먼저 요청합니다. 앱은 인증된 탭 보고와 완료 확인을 받아 메모리 상태를 갱신합니다. 응답으로 선택한 프로필에 대기 중인 명령과 통나무 조회 대상 채널을 돌려줍니다.",
+      "sources": [
+        {
+          "path": "autochzzk_core/extension.py",
+          "line": 36,
+          "end_line": 89,
+          "label": "프로필 선택과 메모리 상태"
+        },
+        {
+          "path": "autochzzk_core/extension.py",
+          "line": 418,
+          "end_line": 510,
+          "label": "요청 검증과 응답"
+        },
+        {
+          "path": "autochzzk_core/extension.py",
+          "line": 520,
+          "end_line": 528,
+          "label": "로컬 서버 시작"
+        }
+      ]
+    },
+    {
+      "id": "companion",
+      "type": "backend",
+      "label": "Chrome 확장 프로그램",
+      "sublabel": "선택한 프로필 · background.js",
+      "explanation": "Chrome의 백그라운드 스크립트가 로컬 앱에 열린 방송 탭, 완료한 명령, 통나무 보유량을 보고합니다. 앱의 응답을 받은 뒤 명령을 처리하고, 통나무 조회는 별도로 진행합니다.",
+      "sources": [
+        {
+          "path": "chrome_extension/manifest.json",
+          "line": 16,
+          "end_line": 29,
+          "label": "확장 프로그램 실행 구성"
+        },
+        {
+          "path": "chrome_extension/background.js",
+          "line": 341,
+          "end_line": 369,
+          "label": "탭 보고와 명령 처리"
+        },
+        {
+          "path": "chrome_extension/background.js",
+          "line": 149,
+          "end_line": 176,
+          "label": "별도 통나무 조회 작업"
+        }
+      ]
+    },
+    {
+      "id": "tabs",
+      "type": "frontend",
+      "label": "Chrome 방송 탭",
+      "sublabel": "백그라운드 탭 · 음소거 재생",
+      "explanation": "같은 방송 탭이 없을 때 새 백그라운드 탭을 엽니다. 플레이어가 실행되면 페이지에서 음소거 재생을 시도합니다. 방송 종료 시 확장 프로그램이 자동으로 열었던 해당 방송 탭만 닫습니다.",
+      "sources": [
+        {
+          "path": "chrome_extension/background.js",
+          "line": 220,
+          "end_line": 231,
+          "label": "확장 프로그램이 연 탭만 닫기"
+        },
+        {
+          "path": "chrome_extension/background.js",
+          "line": 315,
+          "end_line": 337,
+          "label": "중복 확인과 백그라운드 탭 열기"
+        },
+        {
+          "path": "chrome_extension/content.js",
+          "line": 23,
+          "end_line": 43,
+          "label": "페이지의 음소거 재생"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "type": "database",
+      "label": "로컬 설정 파일",
+      "sublabel": "channels.json · settings.json",
+      "explanation": "storage.py가 채널 목록과 앱 설정의 JSON을 읽고 저장합니다. 소스로 실행하면 프로젝트 폴더, 설치 앱은 %LOCALAPPDATA%\\AutoChzzk를 사용합니다. 읽기·파싱 오류가 발생하면 원본 파일을 보존하고 해당 파일의 저장을 중지합니다.",
+      "sources": [
+        {
+          "path": "autochzzk_core/config.py",
+          "line": 15,
+          "end_line": 25,
+          "label": "실행 방식에 따른 데이터 위치"
+        },
+        {
+          "path": "autochzzk_core/storage.py",
+          "line": 62,
+          "end_line": 93,
+          "label": "원본 보존과 파일 교체"
+        },
+        {
+          "path": "autochzzk_core/storage.py",
+          "line": 111,
+          "end_line": 124,
+          "label": "채널과 설정 저장 함수"
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "type": "backend",
+      "label": "업데이트 작업",
+      "sublabel": "앱의 백그라운드 스레드",
+      "explanation": "앱이 시작할 때와 6시간마다 새 버전을 확인합니다. 사용자가 업데이트를 누르면 설치 파일을 내려받아 크기와 SHA-256 해시를 검사합니다. 사용자가 설치를 선택하면 파일을 다시 검증하고 Windows 관리자 권한 요청을 거쳐 Inno Setup 설치 프로그램을 실행합니다.",
+      "sources": [
+        {
+          "path": "autochzzk.py",
+          "line": 602,
+          "end_line": 615,
+          "label": "백그라운드 버전 확인"
+        },
+        {
+          "path": "autochzzk.py",
+          "line": 719,
+          "end_line": 750,
+          "label": "설치 확인과 실행 직전 검증"
+        },
+        {
+          "path": "autochzzk_core/updater.py",
+          "line": 143,
+          "end_line": 190,
+          "label": "다운로드·무결성 검증·실행"
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "label": "GitHub Releases",
+      "sublabel": "최신 버전 · Setup 파일",
+      "sources": [
+        {
+          "path": "autochzzk_core/config.py",
+          "line": 9,
+          "end_line": 12,
+          "label": "릴리스 주소와 확인 간격"
+        },
+        {
+          "path": "autochzzk_core/chzzk_api.py",
+          "line": 74,
+          "end_line": 86,
+          "label": "최신 릴리스 요청"
+        },
+        {
+          "path": "autochzzk_core/updater.py",
+          "line": 61,
+          "end_line": 100,
+          "label": "릴리스 설치 파일 선택"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "schedule",
+      "from": "desktop",
+      "to": "lookups",
+      "label": "조회 예약"
+    },
+    {
+      "id": "complete",
+      "from": "lookups",
+      "to": "desktop",
+      "label": "결과 큐",
+      "variant": "dashed"
+    },
+    {
+      "id": "api-query",
+      "from": "lookups",
+      "to": "chzzk",
+      "label": "채널·방송 조회"
+    },
+    {
+      "id": "queue-command",
+      "from": "desktop",
+      "to": "bridge",
+      "label": "탭 명령·상태 조회",
+      "variant": "emphasis"
+    },
+    {
+      "id": "report-status",
+      "from": "companion",
+      "to": "bridge",
+      "label": "인증 후 상태 보고"
+    },
+    {
+      "id": "send-command",
+      "from": "bridge",
+      "to": "companion",
+      "label": "선택 프로필에 응답",
+      "variant": "emphasis"
+    },
+    {
+      "id": "browser-tabs",
+      "from": "companion",
+      "to": "tabs",
+      "label": "탭 조회·열기·닫기",
+      "variant": "emphasis"
+    },
+    {
+      "id": "get-power",
+      "from": "companion",
+      "to": "chzzk",
+      "label": "통나무 조회"
+    },
+    {
+      "id": "save-settings",
+      "from": "desktop",
+      "to": "data",
+      "label": "JSON 읽기·저장"
+    },
+    {
+      "id": "start-update",
+      "from": "desktop",
+      "to": "updates",
+      "label": "버전 확인·설치 요청"
+    },
+    {
+      "id": "release-assets",
+      "from": "updates",
+      "to": "github",
+      "label": "릴리스·설치 파일 조회"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "방송 시작과 종료",
+      "items": [
+        "앱은 현재 방송 상태와 이전 상태를 비교합니다. 감지가 켜진 채널의 방송이 시작되면 열기, 종료되면 닫기를 요청합니다.",
+        "전체 갱신은 감지가 켜져 있고 방송 중인 채널의 탭이 없으면 다시 엽니다. 조회 오류가 나면 이전 상태를 보존합니다."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Chrome 프로필과 탭 제어",
+      "items": [
+        "앱은 chrome_profiles.py로 Chrome Local State에서 프로필 목록을 읽습니다. 연결을 기다릴 때는 선택한 프로필의 Chrome을 시작할 수 있습니다.",
+        "확장 프로그램이 연결되어 있어야 방송 탭을 제어합니다. 이미 열린 방송은 한 번 더 열지 않습니다."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "통나무 파워가 화면에 표시되기까지",
+      "items": [
+        "앱이 응답으로 조회 대상 채널을 보내면 확장 프로그램이 최대 256개 채널을 조회합니다. 조회 결과는 메모리에 약 1분간 재사용합니다.",
+        "확장 프로그램의 다음 보고에 보유량이 실립니다. 앱은 그 값을 채널 이름 옆에 표시합니다."
+      ]
+    }
+  ]
+}
