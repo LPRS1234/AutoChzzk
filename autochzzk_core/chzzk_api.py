@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 import json #json -> dict 변환
 import re
 import urllib.error
+from urllib.parse import urlencode
 import urllib.request #치지직, github api에 http 요청
 
 from .config import (
@@ -48,6 +49,29 @@ def request_content(url: str) -> dict:
     if not isinstance(content, dict):
         raise ApiResponseError("API content 형식이 올바르지 않습니다.")
     return content
+
+
+def search_channels(keyword: str) -> list[tuple[str, str, int]]:
+    matches = {}
+    offset = 0
+    while True:
+        query = urlencode({"keyword": keyword, "offset": offset, "size": 50})
+        content = request_content(f"https://api.chzzk.naver.com/service/v1/search/channels?{query}")
+        rows = content.get("data")
+        if not isinstance(rows, list):
+            raise ApiResponseError("채널 검색 결과를 읽지 못했습니다.")
+        for row in rows:
+            channel = row["channel"]
+            name = channel["channelName"]
+            channel_id = channel["channelId"]
+            if CHANNEL_ID_PATTERN.fullmatch(channel_id) and keyword.casefold() in name.casefold():
+                matches[channel_id] = (channel_id, name, int(channel["followerCount"]))
+        next_page = (content.get("page") or {}).get("next") or {}
+        next_offset = next_page.get("offset")
+        if not rows or next_offset is None or int(next_offset) <= offset:
+            break
+        offset = int(next_offset)
+    return sorted(matches.values(), key=lambda item: (-item[2], item[1], item[0]))
 
 
 def get_channel_name(channel_id: str) -> str:

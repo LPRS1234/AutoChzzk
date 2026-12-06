@@ -24,6 +24,7 @@ from autochzzk_core.chzzk_api import (
     get_channel_photo,
     get_latest_release,
     get_live_status,
+    search_channels,
 )
 from autochzzk_core.config import (
     APP_NAME,
@@ -444,16 +445,33 @@ class AutoChzzkApp:
         card = tk.Frame(dialog, bg=self.SURFACE, padx=24, pady=22)
         card.pack(fill="both", expand=True)
         tk.Label(card, text="채널 추가", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 13, "bold")).pack(anchor="w")
-        tk.Label(card, text="치지직 채널 URL 또는 32자리 채널 ID", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 9)).pack(anchor="w", pady=(10, 12))
+        tk.Label(card, text="채널명으로 검색하거나 채널 URL 또는 ID를 입력하세요.", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 9)).pack(anchor="w", pady=(10, 12))
         entry = tk.Entry(card, textvariable=self.input_value, width=40, bg=self.INPUT, fg=self.TEXT, insertbackground=self.TEXT, relief="flat", font=("Consolas", 10), highlightthickness=1, highlightbackground="#40444F", highlightcolor=self.ACCENT)
         entry.pack(fill="x", ipady=9)
         entry.bind("<Return>", lambda _event: self.add_channel())
+        results = self.search_results = ttk.Treeview(card, columns=("name", "followers"), show="headings", height=6, selectmode="browse")
+        results.heading("name", text="채널명")
+        results.heading("followers", text="팔로워")
+        results.column("followers", width=90, anchor="e")
+        results.pack(fill="x", pady=(10, 0))
+        def register_selected():
+            selected = results.selection()
+            if selected:
+                self._register_channel(selected[0], results.set(selected[0], "name"))
+            else:
+                self._set_status("목록에서 등록할 채널을 선택하세요.")
+        results.bind("<Double-1>", lambda _event: register_selected())
+        results.bind("<Return>", lambda _event: register_selected())
+        def clear_results(*_args):
+            results.delete(*results.get_children())
+        self.search_trace = self.input_value.trace_add("write", clear_results)
         self.add_status_label = tk.Label(card, textvariable=self.status_value, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8), wraplength=360, justify="left")
         self.add_status_label.pack(anchor="w", pady=(9, 0))
         buttons = tk.Frame(card, bg=self.SURFACE)
         buttons.pack(fill="x", pady=(18, 0))
         ttk.Button(buttons, text="취소", style="DialogDark.TButton", command=self._close_add_channel_dialog, cursor="hand2").pack(side="right")
-        ttk.Button(buttons, text="등록", style="DialogAccent.TButton", command=self.add_channel, cursor="hand2").pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="선택 등록", style="DialogAccent.TButton", command=register_selected, cursor="hand2").pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="검색 / ID 등록", style="DialogDark.TButton", command=self.add_channel, cursor="hand2").pack(side="right", padx=(0, 8))
         dialog.protocol("WM_DELETE_WINDOW", self._close_add_channel_dialog)
         dialog.bind("<Escape>", lambda _event: self._close_add_channel_dialog())
         self._center_dialog(dialog)
@@ -463,6 +481,7 @@ class AutoChzzkApp:
     def _close_add_channel_dialog(self) -> None:
         dialog = getattr(self, "add_dialog", None)
         if dialog is not None and dialog.winfo_exists():
+            self.input_value.trace_remove("write", self.search_trace)
             dialog.grab_release()
             dialog.destroy()
         self.add_dialog = None
@@ -1114,11 +1133,35 @@ class AutoChzzkApp:
         self.force_open_checks.update(channel["id"] for channel in self.channels if channel.get("enabled"))
 
     def add_channel(self) -> None:
-        channel_id = extract_channel_id(self.input_value.get())
+        keyword = self.input_value.get().strip()
+        channel_id = extract_channel_id(keyword)
         if not channel_id:
-            message = "채널 URL 또는 32자리 채널 ID를 입력해 주세요." if not self.input_value.get().strip() else "치지직 채널 URL 또는 32자리 채널 ID를 정확히 입력해 주세요."
-            self._show_app_dialog("입력 확인", message)
+            if not keyword or "://" in keyword:
+                self._set_status("채널명이나 올바른 채널 URL 또는 ID를 입력하세요.", True)
+                return
+            dialog = self.add_dialog
+            def show_matches(matches, error):
+                if self.add_dialog is not dialog or self.input_value.get().strip() != keyword:
+                    return
+                if error:
+                    self._set_status("검색하지 못했습니다. 잠시 후 다시 시도하세요.", True)
+                    return
+                results = self.search_results
+                results.delete(*results.get_children())
+                for key, name, followers in matches:
+                    results.insert("", "end", iid=key, values=(name, f"{followers:,}명"))
+                self._set_status(f"{len(matches)}개 채널 · 등록할 채널을 선택하세요." if matches else "검색 결과가 없습니다.")
+            key = ("search", dialog, keyword)
+            if key in self.lookup_pool.pending:
+                return
+            if self.lookup_pool.submit(key, lambda: search_channels(keyword), show_matches):
+                self._set_status("채널을 검색하는 중…")
+            else:
+                self._set_status("다른 조회가 진행 중입니다. 잠시 후 다시 검색하세요.")
             return
+        self._register_channel(channel_id)
+
+    def _register_channel(self, channel_id: str, known_name: str | None = None) -> None:
         if any(channel["id"] == channel_id for channel in self.channels): messagebox.showinfo(APP_NAME, "이미 등록된 채널입니다."); return
         if channel_id in self.pending_additions:
             return
@@ -1136,13 +1179,15 @@ class AutoChzzkApp:
             if not self._save_channels(channels):
                 return
             self.channels = channels
-            if extract_channel_id(self.input_value.get()) == channel_id:
+            if known_name is not None or extract_channel_id(self.input_value.get()) == channel_id:
                 self.input_value.set("")
                 self._close_add_channel_dialog()
             self.initial_checks.add(channel_id)
             self._refresh_list()
             self._set_status("채널 등록 완료 · 방송 상태 확인 중…")
-        if self.lookup_pool.submit(("name", channel_id), lambda: get_channel_name(channel_id), complete):
+        if known_name is not None:
+            complete(known_name, None)
+        elif self.lookup_pool.submit(("name", channel_id), lambda: get_channel_name(channel_id), complete):
             self.pending_additions.add(channel_id)
             self._set_status("채널 정보를 불러오는 중…")
         else:

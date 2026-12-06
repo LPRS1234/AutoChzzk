@@ -398,6 +398,38 @@ class ListLayoutUITests(unittest.TestCase):
         app._refresh_list()
         self.root.update_idletasks()
 
+    def test_name_search_sorts_all_pages_and_registers_only_selected_channel(self):
+        app = self.app
+        app.lookup_pool = LookupPool(1)
+        app.pending_additions = set()
+        app.initial_checks = set()
+        app.channels_read_only = False
+        app._save_channels = Mock(return_value=True)
+        app._set_status = Mock()
+        app.show_add_channel_dialog()
+        app.input_value.set("강지")
+        def result(key, name, followers):
+            return {"channel": {"channelId": key * 32, "channelName": name, "followerCount": followers}}
+        pages = [
+            {"data": [result("a", "테스트 강지", 10), result("c", "다른 이름", 500)], "page": {"next": {"offset": 2}}},
+            {"data": [result("b", "강지 테스트", 100)]},
+        ]
+        with patch("autochzzk_core.chzzk_api.request_content", side_effect=pages):
+            app.add_channel()
+            completed = app.lookup_pool.results.get(timeout=2)
+            app.lookup_pool.results.put(completed)
+            app.lookup_pool.drain()
+        results = app.search_results
+        self.assertEqual(results.get_children(), ("b" * 32, "a" * 32))
+        app._save_channels.assert_not_called()
+        results.selection_set("a" * 32)
+        card = results.master
+        button = next(widget for frame in card.winfo_children() for widget in frame.winfo_children()
+                      if widget.winfo_class() == "TButton" and widget.cget("text") == "선택 등록")
+        button.invoke()
+        self.assertEqual([(ch["id"], ch["name"]) for ch in app.channels], [("a" * 32, "테스트 강지")])
+        app._save_channels.assert_called_once()
+
     def test_add_dialog_preserves_unsubmitted_input_when_reopened(self):
         app = self.app
         app.show_add_channel_dialog()
