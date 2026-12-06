@@ -17,7 +17,7 @@ from pathlib import Path
 from tkinter import font as tkfont, messagebox, ttk
 
 from autochzzk_core.chrome_profiles import ProfileReadError, get_chrome_profiles
-from autochzzk_core.changelog import RELEASE_NOTES
+from autochzzk_core.changelog import RELEASE_NOTES, UNRELEASED_NOTES
 from autochzzk_core.chzzk_api import (
     extract_channel_id,
     get_channel_photo,
@@ -86,7 +86,7 @@ class AutoChzzkApp:
         root.configure(bg=self.BG)
         self.input_value, self.status_value = tk.StringVar(), tk.StringVar()
         self.status_clear_token = 0
-        self.version_value = tk.StringVar(value=f"현재 버전 {APP_VERSION} · 최신 버전 확인 중…")
+        self.version_value = tk.StringVar(value=f"현재 버전 {APP_VERSION} · 최신 배포 확인 중…")
         self.extension_status_value = tk.StringVar(value="Chrome 확장 프로그램 연결 확인 중…")
         self.settings = self._load_settings()
         self._scan_chrome_profiles()
@@ -711,9 +711,9 @@ class AutoChzzkApp:
 
     def _set_latest_version(self, version: str | None) -> None:
         latest_text = version if version is not None else "확인 실패"
-        self.version_value.set(f"현재 버전 {APP_VERSION} · 최신 버전 {latest_text}")
+        self.version_value.set(f"현재 버전 {APP_VERSION} · 최신 배포 {latest_text}")
         if hasattr(self, "version_summary_value"):
-            summary = "확인 실패" if version is None else "최신" if version == APP_VERSION else f"최신 {version}"
+            summary = "확인 실패" if version is None else "최신 배포" if version == APP_VERSION else f"배포 {version}"
             self.version_summary_value.set(f"v{APP_VERSION} · {summary}")
 
     def _set_available_update(self, update_info: UpdateInfo | None) -> None:
@@ -1118,10 +1118,9 @@ class AutoChzzkApp:
         card = tk.Frame(dialog, bg=self.SURFACE, padx=22, pady=20)
         card.pack(fill="both", expand=True)
         tk.Label(card, text="업데이트 내역", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 13, "bold")).pack(anchor="w")
-        tk.Label(card, text="배포된 버전의 주요 변경 사항입니다.", fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8)).pack(anchor="w", pady=(3, 12))
 
         content_frame = tk.Frame(card, bg=self.INPUT)
-        content_frame.pack(fill="both", expand=True)
+        content_frame.pack(fill="both", expand=True, pady=(12, 0))
         scrollbar = ttk.Scrollbar(content_frame, orient="vertical", style="Dark.Vertical.TScrollbar")
         notes = tk.Text(
             content_frame,
@@ -1142,7 +1141,10 @@ class AutoChzzkApp:
         notes.pack(side="left", fill="both", expand=True)
         notes.tag_configure("version", foreground=self.ACCENT, font=(UI_FONT, 10, "bold"), spacing1=4)
         notes.tag_configure("item", foreground=self.TEXT, spacing1=3)
-        for version, entries in RELEASE_NOTES:
+        sections = RELEASE_NOTES
+        if UNRELEASED_NOTES:
+            sections = (("미배포 변경 사항", UNRELEASED_NOTES), *sections)
+        for version, entries in sections:
             notes.insert("end", f"{version}\n", "version")
             for entry in entries:
                 notes.insert("end", f"• {entry}\n", "item")
