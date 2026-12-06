@@ -1,6 +1,6 @@
 # AutoChzzk
 
-소스 빌드 기준 버전 **2.8.2** · [최신 공개 설치 파일](https://github.com/LPRS1234/AutoChzzk/releases/latest)
+소스 빌드 기준 버전 **2.9.0** · [최신 공개 설치 파일](https://github.com/LPRS1234/AutoChzzk/releases/latest)
 
 메인 화면의 **채널명 또는 ID로 검색**에 채널명, ID 또는 URL을 입력하고 Enter나 **검색** 버튼을 누르세요. 검색창 아래에 팔로워가 많은 순서로 상위 10개 채널이 표시됩니다. **더보기**를 누르면 다음 10개가 추가됩니다. 원하는 채널을 클릭하거나 방향키로 고르고 Enter를 눌러 등록하세요.
 
