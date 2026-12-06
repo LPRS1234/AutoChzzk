@@ -21,6 +21,7 @@ from autochzzk_core.changelog import RELEASE_NOTES
 from autochzzk_core.chzzk_api import (
     extract_channel_id,
     get_channel_name,
+    get_channel_photo,
     get_latest_release,
     get_live_status,
 )
@@ -60,9 +61,10 @@ from autochzzk_core.updater import (
 )
 from autochzzk_core.widgets import AnimatedToggle, ChannelOptionsMenu, MarqueeText
 
+from PIL import Image, ImageDraw, ImageTk
+
 try:
     import pystray
-    from PIL import Image, ImageDraw, ImageTk
 except ImportError:
     pystray = None
 
@@ -107,6 +109,8 @@ class AutoChzzkApp:
         self.refresh_failed: set[str] = set()
         self.refresh_total = 0
         self.pause_until = 0.0
+        self.photo_pool = LookupPool(workers=2)
+        self.photo_retry_at = {}
         self.lookup_pool = LookupPool()
         self.pending_additions = set()
         self.channel_generations = {}
@@ -144,6 +148,7 @@ class AutoChzzkApp:
         root.after(5_000, self._check_selected_profile_exists)
         root.after(50, self._drain_ui_queue)
         root.after(1_000, self._refresh_check_indicators)
+        self._load_channel_photos()
         self._monitor()
         if self.storage_errors:
             self._show_app_dialog("저장 파일 확인", "\n".join(self.storage_errors))
@@ -1148,6 +1153,9 @@ class AutoChzzkApp:
         if menu is not None and menu.winfo_exists():
             menu.close()
         for child in self.list_frame.winfo_children(): child.destroy()
+        self.photo_labels = {}
+        previous_photos = getattr(self, "channel_photos", {})
+        self.channel_photos = {ch["id"]: previous_photos[ch["id"]] for ch in self.channels if ch["id"] in previous_photos}
         self.channel_rows = {}
         self.detection_buttons = {}
         self.interval_labels = {}
@@ -1164,6 +1172,32 @@ class AutoChzzkApp:
             if self.editing_channel_id == channel["id"]: self._make_interval_editor(channel)
         self._update_monitor_status()
         self._update_refresh_controls()
+
+    def _load_channel_photos(self) -> None:
+        if self.stop_event.is_set():
+            return
+        self.photo_pool.drain()
+        now = time.monotonic()
+        for channel_id in self.photo_labels:
+            if len(self.photo_pool.pending) >= self.photo_pool.capacity:
+                break
+            if channel_id in self.channel_photos or self.photo_retry_at.get(channel_id, 0) > now:
+                continue
+
+            def complete(image, error, key=channel_id):
+                label = self.photo_labels.get(key)
+                if label is None:
+                    return
+                if error or image is None:
+                    self.photo_retry_at[key] = time.monotonic() + (300 if error else 3600)
+                    return
+                photo = ImageTk.PhotoImage(image, master=self.root)
+                self.channel_photos[key] = photo
+                self.photo_retry_at.pop(key, None)
+                label.configure(image=photo)
+
+            self.photo_pool.submit(channel_id, lambda key=channel_id: get_channel_photo(key), complete)
+        self.root.after(500, self._load_channel_photos)
 
     def _update_channel_count(self) -> None:
         enabled_count = sum(bool(channel.get("enabled")) for channel in self.channels)
@@ -1206,6 +1240,12 @@ class AutoChzzkApp:
         log_power = tk.Label(name_row, text="통나무 —", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8))
         log_power.pack(side="right", padx=(7, 0))
         self.log_power_labels[channel["id"]] = log_power
+        channel_id = channel["id"]
+        photo = self.channel_photos.get(channel_id)
+        avatar = tk.Label(name_row, image=photo, text=(channel.get("name") or channel_id)[:1],
+                          fg=self.MUTED, bg=self.INPUT, bd=0)
+        avatar.pack(side="left", padx=(0, 6))
+        self.photo_labels[channel_id] = avatar
         MarqueeText(name_row, channel.get("name") or channel["id"], fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 10, "bold")).pack(side="left", fill="x", expand=True)
         live_text, live_color = self._live_status_display(channel["id"])
         live_status = MarqueeText(details, live_text, fg=live_color, bg=self.SURFACE, font=("Malgun Gothic", 8), height=20)
@@ -1660,6 +1700,7 @@ class AutoChzzkApp:
             except tk.TclError:
                 pass
             self._copied_pairing_secret = None
+        self.photo_pool.close()
         self.lookup_pool.close()
         if self.extension_server is not None: self.extension_server.shutdown(); self.extension_server.server_close()
         clear_show_window_callback()

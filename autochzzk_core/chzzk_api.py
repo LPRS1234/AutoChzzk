@@ -1,6 +1,9 @@
 """CHZZK and GitHub API helpers."""
 from __future__ import annotations
 
+from io import BytesIO
+from PIL import Image, ImageOps
+
 import json #json -> dict 변환
 import re
 import urllib.error
@@ -52,6 +55,21 @@ def get_channel_name(channel_id: str) -> str:
     if not isinstance(name, str) or not name.strip():
         raise ApiResponseError("채널 이름이 없는 응답입니다.")
     return name
+
+
+def get_channel_photo(channel_id: str) -> Image.Image | None:
+    url = request_content(CHANNEL_API_URL.format(channel_id=channel_id)).get("channelImageUrl")
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
+    limit = 4 * 1024 * 1024
+    with urllib.request.urlopen(url, timeout=8) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        return None
+    with Image.open(BytesIO(data)) as source:
+        if source.width * source.height > 16_000_000:
+            return None
+        return ImageOps.fit(source.convert("RGBA"), (26, 26), method=Image.Resampling.LANCZOS)
 
 
 def get_live_status(channel_id: str) -> tuple[bool, str]:

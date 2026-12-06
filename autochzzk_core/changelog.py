@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 RELEASE_NOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("v2.6.0", ("등록된 채널 이름 옆에 프로필 사진을 표시합니다.",)),
     (
         "v2.5.0",
         (
