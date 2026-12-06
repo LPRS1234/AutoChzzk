@@ -431,6 +431,9 @@ class AutoChzzkApp:
     def _build_channel_search(self, parent):
         self.search_timer = None
         self.search_generation = 0
+        self.cached_search_keyword = None
+        self.ranked_matches = []
+        self.displayed_matches = 0
         self.search_images = {}
         self.search_photo_urls = {}
         avatar = Image.new("RGBA", (26, 26), self.INPUT)
@@ -469,6 +472,7 @@ class AutoChzzkApp:
         scroll = ttk.Scrollbar(panel, command=tree.yview, style="Dark.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
         tree.configure(yscrollcommand=scroll.set)
+        self.more_results = ttk.Button(panel, text="더보기", style="Dark.TButton", command=self._show_next_matches)
         tree.pack(fill="both", expand=True)
         def select(event):
             key = tree.identify_row(event.y) if event.type == tk.EventType.ButtonRelease else tree.focus()
@@ -489,7 +493,7 @@ class AutoChzzkApp:
                 units = max(1, abs(event.delta) // 120)
                 tree.yview_scroll(-units if event.delta > 0 else units, "units")
             return "break"
-        for widget in (tree, scroll, panel):
+        for widget in (tree, scroll, panel, self.more_results):
             widget.bind("<MouseWheel>", wheel)
         def changed(*_args):
             self._dismiss_search()
@@ -512,6 +516,8 @@ class AutoChzzkApp:
     def _dismiss_search(self):
         self._cancel_search_timer()
         self.search_generation += 1
+        self.displayed_matches = 0
+        self.more_results.pack_forget()
         self.search_panel.place_forget()
         self.search_results.delete(*self.search_results.get_children())
         self.search_images.clear()
@@ -1181,25 +1187,19 @@ class AutoChzzkApp:
             if error:
                 self._set_status("검색하지 못했습니다. 잠시 후 다시 시도하세요.", True)
                 return
-            results = self.search_results
-            results.delete(*results.get_children())
+            self.search_results.delete(*self.search_results.get_children())
             self.search_images.clear()
             self.search_photo_urls.clear()
-            for key, name, followers, url in matches:
-                photo = self.channel_photos.get(key)
-                results.insert("", "end", iid=key, text=name, image=photo or self.default_search_photo,
-                               values=(f"팔로워 {followers:,}명",))
-                if photo is not None:
-                    self.search_images[key] = photo
-                elif url:
-                    self.search_photo_urls[key] = url
-            if matches:
-                results.configure(height=min(len(matches), 6))
-                self.search_panel.place(in_=self.search_bar, x=0, rely=1, relwidth=1)
-                self.search_panel.lift()
-            else:
-                self.search_panel.place_forget()
-            self._set_status(f"{len(matches)}개 채널 · 등록할 채널을 선택하세요." if matches else "검색 결과가 없습니다.")
+            self.displayed_matches = 0
+            self.cached_search_keyword = keyword
+            self.search_cached_at = time.monotonic()
+            self.ranked_matches = matches
+            self._show_next_matches()
+
+        if keyword == self.cached_search_keyword and time.monotonic() - self.search_cached_at < 60:
+            if not self.displayed_matches:
+                self._show_next_matches()
+            return
         key = ("search", generation, keyword)
         if key in self.lookup_pool.pending:
             return
@@ -1207,6 +1207,35 @@ class AutoChzzkApp:
             self._set_status("채널을 검색하는 중…")
         else:
             self.search_timer = self.root.after(350, self.add_channel)
+
+    def _show_next_matches(self) -> None:
+        results = self.search_results
+        start = self.displayed_matches
+        page = self.ranked_matches[start:start + 10]
+        for key, name, followers, url in page:
+            photo = self.channel_photos.get(key)
+            results.insert("", "end", iid=key, text=name, image=photo or self.default_search_photo,
+                           values=(f"팔로워 {followers:,}명",))
+            if photo is not None:
+                self.search_images[key] = photo
+            elif url:
+                self.search_photo_urls[key] = url
+        self.displayed_matches += len(page)
+        total = len(self.ranked_matches)
+        if self.displayed_matches < total:
+            self.more_results.pack(side="bottom", fill="x", before=results)
+        else:
+            self.more_results.pack_forget()
+        if total:
+            results.configure(height=min(self.displayed_matches, 6))
+            self.search_panel.place(in_=self.search_bar, x=0, rely=1, relwidth=1)
+            self.search_panel.lift()
+            if start and page:
+                results.see(page[0][0])
+            self._set_status(f"{total}개 중 {self.displayed_matches}개 표시 · 등록할 채널을 선택하세요.")
+        else:
+            self.search_panel.place_forget()
+            self._set_status("검색 결과가 없습니다.")
 
     def _register_channel(self, channel_id: str, name: str) -> None:
         if any(channel["id"] == channel_id for channel in self.channels): messagebox.showinfo(APP_NAME, "이미 등록된 채널입니다."); return

@@ -30,6 +30,8 @@ class AppIntegrationTests(unittest.TestCase):
         app.input_value = Mock()
         app.input_value.get.return_value = channel_id
         app.channels_read_only = False
+        app.cached_search_keyword = None
+        app.more_results = Mock()
         app.search_generation = 0
         app.search_timer = None
         app.initial_checks = set()
@@ -439,6 +441,27 @@ class ListLayoutUITests(unittest.TestCase):
         results.event_generate("<ButtonRelease-1>", x=x+8, y=y+height//2)
         self.assertEqual([(ch["id"], ch["name"]) for ch in app.channels], [("a" * 32, "테스트 강지")])
         app._save_channels.assert_called_once()
+
+    def test_more_shows_ten_more_without_repeating_search(self):
+        app = self.app
+        app.lookup_pool = LookupPool(1)
+        app._set_status = Mock()
+        matches = [(f"{i:032x}", f"Synthetic {i}", 100-i, None) for i in range(24)]
+        app.input_value.set("Synthetic")
+        with patch("autochzzk.search_channels", return_value=matches) as search:
+            app.add_channel()
+            app.lookup_pool.results.put(app.lookup_pool.results.get(timeout=2))
+            app.lookup_pool.drain()
+            self.assertEqual(len(app.search_results.get_children()), 10)
+            app.more_results.invoke()
+            self.assertEqual(len(app.search_results.get_children()), 20)
+            app.more_results.invoke()
+            self.assertEqual(app.search_results.get_children(), tuple(row[0] for row in matches))
+            self.assertFalse(app.more_results.winfo_manager())
+            app._dismiss_search()
+            app.add_channel()
+            self.assertEqual(len(app.search_results.get_children()), 10)
+            search.assert_called_once_with("Synthetic")
 
     def test_search_wheel_does_not_scroll_registered_list(self):
         app = self.app
