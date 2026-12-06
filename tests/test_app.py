@@ -30,7 +30,8 @@ class AppIntegrationTests(unittest.TestCase):
         app.input_value = Mock()
         app.input_value.get.return_value = channel_id
         app.channels_read_only = False
-        app.pending_additions = set()
+        app.search_generation = 0
+        app.search_timer = None
         app.initial_checks = set()
         app.lookup_pool = LookupPool(1)
         app._set_status = Mock()
@@ -40,8 +41,16 @@ class AppIntegrationTests(unittest.TestCase):
         def name_lookup(value):
             entered.set()
             release.wait(2)
-            return 'Synthetic channel'
-        with patch('autochzzk.get_channel_name', side_effect=name_lookup):
+            return [(channel_id, 'Synthetic channel', 7, None)]
+        app.search_results = Mock()
+        app.search_results.get_children.return_value = ()
+        app.search_images = {}
+        app.channel_photos = {}
+        app.search_photo_urls = {}
+        app.default_search_photo = Mock()
+        app.search_panel = Mock()
+        app.search_bar = Mock()
+        with patch('autochzzk.search_channels', side_effect=name_lookup):
             try:
                 app.add_channel()
                 self.assertTrue(entered.wait(1))
@@ -54,6 +63,8 @@ class AppIntegrationTests(unittest.TestCase):
             result = app.lookup_pool.results.get(timeout=2)
             app.lookup_pool.results.put(result)
             app.lookup_pool.drain()
+        app._save_channels.assert_not_called()
+        app._register_channel(channel_id, 'Synthetic channel')
         app._save_channels.assert_called_once()
         self.assertEqual(app.channels[0]['id'], channel_id)
         self.assertIn(channel_id, app.initial_checks)
@@ -406,7 +417,6 @@ class ListLayoutUITests(unittest.TestCase):
         app.channels_read_only = False
         app._save_channels = Mock(return_value=True)
         app._set_status = Mock()
-        app.show_add_channel_dialog()
         app.input_value.set("강지")
         def result(key, name, followers):
             return {"channel": {"channelId": key * 32, "channelName": name, "followerCount": followers}}
@@ -423,21 +433,27 @@ class ListLayoutUITests(unittest.TestCase):
         self.assertEqual(results.get_children(), ("b" * 32, "a" * 32))
         app._save_channels.assert_not_called()
         results.selection_set("a" * 32)
-        card = results.master
-        button = next(widget for frame in card.winfo_children() for widget in frame.winfo_children()
-                      if widget.winfo_class() == "TButton" and widget.cget("text") == "선택 등록")
-        button.invoke()
+        self.root.deiconify()
+        self.root.update()
+        x, y, width, height = results.bbox("a" * 32)
+        results.event_generate("<ButtonRelease-1>", x=x+8, y=y+height//2)
         self.assertEqual([(ch["id"], ch["name"]) for ch in app.channels], [("a" * 32, "테스트 강지")])
         app._save_channels.assert_called_once()
 
-    def test_add_dialog_preserves_unsubmitted_input_when_reopened(self):
+    def test_search_wheel_does_not_scroll_registered_list(self):
         app = self.app
-        app.show_add_channel_dialog()
-        app.input_value.set('a' * 32)
-        app._close_add_channel_dialog()
-        app.show_add_channel_dialog()
-        self.assertEqual(app.input_value.get(), 'a' * 32)
-        self.assertTrue(app.add_dialog.winfo_exists())
+        self.root.deiconify()
+        for index in range(30):
+            app.search_results.insert("", "end", text=str(index))
+        app.search_results.configure(height=4)
+        app.search_panel.place(in_=app.search_bar, rely=1, relwidth=1)
+        app.search_panel.lift()
+        self.root.update()
+        before = app.search_results.yview()
+        with patch.object(app.canvas, "yview_scroll") as main_scroll:
+            app.search_results.event_generate("<MouseWheel>", delta=-120)
+            self.assertGreater(app.search_results.yview()[0], before[0])
+            main_scroll.assert_not_called()
 
     def test_connection_problem_remains_visible_outside_settings(self):
         app = self.app

@@ -51,7 +51,14 @@ def request_content(url: str) -> dict:
     return content
 
 
-def search_channels(keyword: str) -> list[tuple[str, str, int]]:
+def search_channels(keyword: str) -> list[tuple[str, str, int, str | None]]:
+    channel_id = extract_channel_id(keyword)
+    if channel_id:
+        channel = request_content(CHANNEL_API_URL.format(channel_id=channel_id))
+        name = channel.get("channelName")
+        if not isinstance(name, str) or not name.strip():
+            raise ApiResponseError("채널 이름이 없는 응답입니다.")
+        return [(channel_id, name, int(channel["followerCount"]), channel.get("channelImageUrl"))]
     matches = {}
     offset = 0
     while True:
@@ -65,7 +72,7 @@ def search_channels(keyword: str) -> list[tuple[str, str, int]]:
             name = channel["channelName"]
             channel_id = channel["channelId"]
             if CHANNEL_ID_PATTERN.fullmatch(channel_id) and keyword.casefold() in name.casefold():
-                matches[channel_id] = (channel_id, name, int(channel["followerCount"]))
+                matches[channel_id] = (channel_id, name, int(channel["followerCount"]), channel.get("channelImageUrl"))
         next_page = (content.get("page") or {}).get("next") or {}
         next_offset = next_page.get("offset")
         if not rows or next_offset is None or int(next_offset) <= offset:
@@ -83,6 +90,10 @@ def get_channel_name(channel_id: str) -> str:
 
 def get_channel_photo(channel_id: str) -> Image.Image | None:
     url = request_content(CHANNEL_API_URL.format(channel_id=channel_id)).get("channelImageUrl")
+    return download_channel_photo(url)
+
+
+def download_channel_photo(url: str | None) -> Image.Image | None:
     if not isinstance(url, str) or not url.startswith("https://"):
         return None
     limit = 4 * 1024 * 1024

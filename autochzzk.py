@@ -20,8 +20,8 @@ from autochzzk_core.chrome_profiles import ProfileReadError, get_chrome_profiles
 from autochzzk_core.changelog import RELEASE_NOTES
 from autochzzk_core.chzzk_api import (
     extract_channel_id,
-    get_channel_name,
     get_channel_photo,
+    download_channel_photo,
     get_latest_release,
     get_live_status,
     search_channels,
@@ -113,7 +113,6 @@ class AutoChzzkApp:
         self.photo_pool = LookupPool(workers=2)
         self.photo_retry_at = {}
         self.lookup_pool = LookupPool()
-        self.pending_additions = set()
         self.channel_generations = {}
         self.initial_checks = {channel["id"] for channel in self.channels}
         self.force_open_checks = set()
@@ -196,8 +195,6 @@ class AutoChzzkApp:
         self.root.option_add("*TCombobox*Listbox.selectForeground", "#08251D")
 
     def _build_ui(self) -> None:
-        self.add_dialog = None
-        self.add_status_label = None
         self.channel_menu = None
         self.connection_state_value = tk.StringVar(value="확인 중")
         self.version_summary_value = tk.StringVar(value=f"v{APP_VERSION}")
@@ -211,7 +208,6 @@ class AutoChzzkApp:
         heading.pack(fill="x", pady=(0, 20))
         actions = tk.Frame(heading, bg=self.BG)
         actions.pack(side="right", anchor="center")
-        ttk.Button(actions, text="＋ 채널 추가", style="Accent.TButton", command=self.show_add_channel_dialog, cursor="hand2").pack(side="left", padx=(0, 8))
         ttk.Button(actions, text="설정", style="HeaderRefresh.TButton", command=self.show_settings, cursor="hand2").pack(side="left")
         titles = tk.Frame(heading, bg=self.BG)
         titles.pack(side="left", fill="x", expand=True)
@@ -219,6 +215,7 @@ class AutoChzzkApp:
         self.count_label = tk.Label(titles, fg=self.MUTED, bg=self.BG, font=("Malgun Gothic", 8))
         self.count_label.pack(anchor="w", pady=(4, 0))
 
+        self._build_channel_search(outer)
         monitor_controls = tk.Frame(outer, bg=self.BG)
         monitor_controls.pack(fill="x", pady=(0, 12))
         self.refresh_all_button = ttk.Button(monitor_controls, text="전체 갱신", style="Small.TButton", command=self.refresh_all_channels, cursor="hand2")
@@ -431,62 +428,94 @@ class AutoChzzkApp:
         self._close_settings_dialog()
         self.hide_to_tray()
 
-    def show_add_channel_dialog(self) -> None:
-        if self.active_dialog is not None and self.active_dialog.winfo_exists():
-            self.active_dialog.lift()
-            return
-        if self.add_dialog is not None and self.add_dialog.winfo_exists():
-            self.add_dialog.lift()
-            return
-        dialog = self.add_dialog = tk.Toplevel(self.root, bg=self.SURFACE)
-        dialog.title(f"{APP_NAME} · 채널 추가")
-        dialog.transient(self.root)
-        dialog.resizable(False, False)
-        card = tk.Frame(dialog, bg=self.SURFACE, padx=24, pady=22)
-        card.pack(fill="both", expand=True)
-        tk.Label(card, text="채널 추가", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 13, "bold")).pack(anchor="w")
-        tk.Label(card, text="채널명으로 검색하거나 채널 URL 또는 ID를 입력하세요.", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 9)).pack(anchor="w", pady=(10, 12))
-        entry = tk.Entry(card, textvariable=self.input_value, width=40, bg=self.INPUT, fg=self.TEXT, insertbackground=self.TEXT, relief="flat", font=("Consolas", 10), highlightthickness=1, highlightbackground="#40444F", highlightcolor=self.ACCENT)
-        entry.pack(fill="x", ipady=9)
+    def _build_channel_search(self, parent):
+        self.search_timer = None
+        self.search_generation = 0
+        self.search_images = {}
+        self.search_photo_urls = {}
+        avatar = Image.new("RGBA", (26, 26), self.INPUT)
+        draw = ImageDraw.Draw(avatar)
+        draw.ellipse((9, 4, 17, 12), fill=self.MUTED)
+        draw.ellipse((5, 15, 21, 30), fill=self.MUTED)
+        self.default_search_photo = ImageTk.PhotoImage(avatar, master=self.root)
+        bar = self.search_bar = tk.Frame(parent, bg=self.INPUT)
+        bar.pack(fill="x", pady=(0, 10))
+        ttk.Button(bar, text="검색", command=self.add_channel, style="Dark.TButton").pack(side="right")
+        entry = self.search_entry = tk.Entry(bar, textvariable=self.input_value, bg=self.INPUT,
+                                              fg=self.TEXT, insertbackground=self.TEXT, relief="flat",
+                                              font=("Malgun Gothic", 10))
+        entry.pack(side="left", fill="x", expand=True, padx=9, ipady=6)
+        hint = tk.Label(entry, text="채널명 또는 ID로 검색", fg=self.MUTED, bg=self.INPUT, cursor="xterm")
+        hint.bind("<Button-1>", lambda _event: entry.focus_set())
+        def update_hint(*_args):
+            hint.place_forget()
+            if not self.input_value.get() and self.root.focus_get() != entry:
+                hint.place(x=0, rely=0.5, anchor="w")
+        update_hint()
+        entry.bind("<FocusIn>", update_hint)
+        entry.bind("<FocusOut>", update_hint)
         entry.bind("<Return>", lambda _event: self.add_channel())
-        results = self.search_results = ttk.Treeview(card, columns=("name", "followers"), show="headings", height=6, selectmode="browse")
-        results.heading("name", text="채널명")
-        results.heading("followers", text="팔로워")
-        results.column("followers", width=90, anchor="e")
-        results.pack(fill="x", pady=(10, 0))
-        def register_selected():
-            selected = results.selection()
-            if selected:
-                self._register_channel(selected[0], results.set(selected[0], "name"))
-            else:
-                self._set_status("목록에서 등록할 채널을 선택하세요.")
-        results.bind("<Double-1>", lambda _event: register_selected())
-        results.bind("<Return>", lambda _event: register_selected())
-        def clear_results(*_args):
-            results.delete(*results.get_children())
-        self.search_trace = self.input_value.trace_add("write", clear_results)
-        self.add_status_label = tk.Label(card, textvariable=self.status_value, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8), wraplength=360, justify="left")
-        self.add_status_label.pack(anchor="w", pady=(9, 0))
-        buttons = tk.Frame(card, bg=self.SURFACE)
-        buttons.pack(fill="x", pady=(18, 0))
-        ttk.Button(buttons, text="취소", style="DialogDark.TButton", command=self._close_add_channel_dialog, cursor="hand2").pack(side="right")
-        ttk.Button(buttons, text="선택 등록", style="DialogAccent.TButton", command=register_selected, cursor="hand2").pack(side="right", padx=(0, 8))
-        ttk.Button(buttons, text="검색 / ID 등록", style="DialogDark.TButton", command=self.add_channel, cursor="hand2").pack(side="right", padx=(0, 8))
-        dialog.protocol("WM_DELETE_WINDOW", self._close_add_channel_dialog)
-        dialog.bind("<Escape>", lambda _event: self._close_add_channel_dialog())
-        self._center_dialog(dialog)
-        dialog.grab_set()
-        entry.focus_set()
 
-    def _close_add_channel_dialog(self) -> None:
-        dialog = getattr(self, "add_dialog", None)
-        if dialog is not None and dialog.winfo_exists():
-            self.input_value.trace_remove("write", self.search_trace)
-            dialog.grab_release()
-            dialog.destroy()
-        self.add_dialog = None
-        self.add_status_label = None
+        panel = self.search_panel = tk.Frame(parent, bg=self.SURFACE, highlightthickness=1,
+                                            highlightbackground="#40444F")
+        style = ttk.Style()
+        style.configure("Search.Treeview", background=self.SURFACE, fieldbackground=self.SURFACE,
+                        foreground=self.TEXT, rowheight=34, borderwidth=0, font=("Malgun Gothic", 10))
+        style.map("Search.Treeview", background=[("selected", "#28443F")], foreground=[("selected", self.ACCENT)])
+        tree = self.search_results = ttk.Treeview(panel, columns=("followers",), show="tree",
+                                                  style="Search.Treeview", selectmode="browse", cursor="hand2")
+        tree.column("#0", width=180, stretch=True)
+        tree.column("followers", width=120, stretch=False, anchor="e")
+        scroll = ttk.Scrollbar(panel, command=tree.yview, style="Dark.Vertical.TScrollbar")
+        scroll.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=scroll.set)
+        tree.pack(fill="both", expand=True)
+        def select(event):
+            key = tree.identify_row(event.y) if event.type == tk.EventType.ButtonRelease else tree.focus()
+            if key:
+                self._register_channel(key, tree.item(key, "text"))
+            return "break"
+        tree.bind("<ButtonRelease-1>", select)
+        tree.bind("<Return>", select)
+        def focus_result(_event):
+            children = tree.get_children()
+            if children:
+                tree.focus_set()
+                tree.focus(children[0])
+                tree.selection_set(children[0])
+        entry.bind("<Down>", focus_result)
+        def wheel(event):
+            if event.delta:
+                units = max(1, abs(event.delta) // 120)
+                tree.yview_scroll(-units if event.delta > 0 else units, "units")
+            return "break"
+        for widget in (tree, scroll, panel):
+            widget.bind("<MouseWheel>", wheel)
+        def changed(*_args):
+            self._dismiss_search()
+            update_hint()
+            if self.input_value.get().strip():
+                self.search_timer = self.root.after(450, self.add_channel)
+        self.input_value.trace_add("write", changed)
+        def outside(event):
+            if not any(str(event.widget).startswith(str(w)) for w in (bar, panel)):
+                self._dismiss_search()
+        self.root.bind("<Button-1>", outside, add="+")
+        for widget in (entry, tree):
+            widget.bind("<Escape>", lambda _event: self._dismiss_search())
 
+    def _cancel_search_timer(self):
+        if self.search_timer is not None:
+            self.root.after_cancel(self.search_timer)
+            self.search_timer = None
+
+    def _dismiss_search(self):
+        self._cancel_search_timer()
+        self.search_generation += 1
+        self.search_panel.place_forget()
+        self.search_results.delete(*self.search_results.get_children())
+        self.search_images.clear()
+        self.search_photo_urls.clear()
 
     def _on_list_mousewheel(self, event) -> str | None:
         """Scroll the channel list when the pointer is over its visible area."""
@@ -496,6 +525,13 @@ class AutoChzzkApp:
         if not self.canvas.winfo_ismapped():
             return None
         pointer_x, pointer_y = self.root.winfo_pointerxy()
+        target = self.root.winfo_containing(pointer_x, pointer_y)
+        panel = getattr(self, "search_panel", None)
+        if panel is not None and target is not None and str(target).startswith(str(panel)):
+            if event.delta:
+                units = max(1, abs(event.delta) // 120)
+                self.search_results.yview_scroll(-units if event.delta > 0 else units, "units")
+            return "break"
         canvas_x, canvas_y = self.canvas.winfo_rootx(), self.canvas.winfo_rooty()
         if not (
             canvas_x <= pointer_x < canvas_x + self.canvas.winfo_width()
@@ -1133,65 +1169,58 @@ class AutoChzzkApp:
         self.force_open_checks.update(channel["id"] for channel in self.channels if channel.get("enabled"))
 
     def add_channel(self) -> None:
+        self._cancel_search_timer()
         keyword = self.input_value.get().strip()
-        channel_id = extract_channel_id(keyword)
-        if not channel_id:
-            if not keyword or "://" in keyword:
-                self._set_status("채널명이나 올바른 채널 URL 또는 ID를 입력하세요.", True)
+        if not keyword or ("://" in keyword and not extract_channel_id(keyword)):
+            self._set_status("채널명이나 올바른 채널 URL 또는 ID를 입력하세요.", True)
+            return
+        generation = self.search_generation
+        def show_matches(matches, error):
+            if self.search_generation != generation or self.input_value.get().strip() != keyword:
                 return
-            dialog = self.add_dialog
-            def show_matches(matches, error):
-                if self.add_dialog is not dialog or self.input_value.get().strip() != keyword:
-                    return
-                if error:
-                    self._set_status("검색하지 못했습니다. 잠시 후 다시 시도하세요.", True)
-                    return
-                results = self.search_results
-                results.delete(*results.get_children())
-                for key, name, followers in matches:
-                    results.insert("", "end", iid=key, values=(name, f"{followers:,}명"))
-                self._set_status(f"{len(matches)}개 채널 · 등록할 채널을 선택하세요." if matches else "검색 결과가 없습니다.")
-            key = ("search", dialog, keyword)
-            if key in self.lookup_pool.pending:
+            if error:
+                self._set_status("검색하지 못했습니다. 잠시 후 다시 시도하세요.", True)
                 return
-            if self.lookup_pool.submit(key, lambda: search_channels(keyword), show_matches):
-                self._set_status("채널을 검색하는 중…")
+            results = self.search_results
+            results.delete(*results.get_children())
+            self.search_images.clear()
+            self.search_photo_urls.clear()
+            for key, name, followers, url in matches:
+                photo = self.channel_photos.get(key)
+                results.insert("", "end", iid=key, text=name, image=photo or self.default_search_photo,
+                               values=(f"팔로워 {followers:,}명",))
+                if photo is not None:
+                    self.search_images[key] = photo
+                elif url:
+                    self.search_photo_urls[key] = url
+            if matches:
+                results.configure(height=min(len(matches), 6))
+                self.search_panel.place(in_=self.search_bar, x=0, rely=1, relwidth=1)
+                self.search_panel.lift()
             else:
-                self._set_status("다른 조회가 진행 중입니다. 잠시 후 다시 검색하세요.")
+                self.search_panel.place_forget()
+            self._set_status(f"{len(matches)}개 채널 · 등록할 채널을 선택하세요." if matches else "검색 결과가 없습니다.")
+        key = ("search", generation, keyword)
+        if key in self.lookup_pool.pending:
             return
-        self._register_channel(channel_id)
+        if self.lookup_pool.submit(key, lambda: search_channels(keyword), show_matches):
+            self._set_status("채널을 검색하는 중…")
+        else:
+            self.search_timer = self.root.after(350, self.add_channel)
 
-    def _register_channel(self, channel_id: str, known_name: str | None = None) -> None:
+    def _register_channel(self, channel_id: str, name: str) -> None:
         if any(channel["id"] == channel_id for channel in self.channels): messagebox.showinfo(APP_NAME, "이미 등록된 채널입니다."); return
-        if channel_id in self.pending_additions:
-            return
         if self.channels_read_only:
             self._set_status("채널 파일을 복구한 뒤 다시 실행해 주세요.", True)
             return
-        def complete(name, error):
-            self.pending_additions.discard(channel_id)
-            if error:
-                self._set_status("채널 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.", True)
-                return
-            if any(channel["id"] == channel_id for channel in self.channels):
-                return
-            channels = self.channels + [{"id": channel_id, "name": name, "enabled": True, "interval": 60}]
-            if not self._save_channels(channels):
-                return
-            self.channels = channels
-            if known_name is not None or extract_channel_id(self.input_value.get()) == channel_id:
-                self.input_value.set("")
-                self._close_add_channel_dialog()
-            self.initial_checks.add(channel_id)
-            self._refresh_list()
-            self._set_status("채널 등록 완료 · 방송 상태 확인 중…")
-        if known_name is not None:
-            complete(known_name, None)
-        elif self.lookup_pool.submit(("name", channel_id), lambda: get_channel_name(channel_id), complete):
-            self.pending_additions.add(channel_id)
-            self._set_status("채널 정보를 불러오는 중…")
-        else:
-            self._set_status("방송 상태를 확인 중입니다. 잠시 후 채널 추가를 다시 눌러 주세요.")
+        channels = self.channels + [{"id": channel_id, "name": name, "enabled": True, "interval": 60}]
+        if not self._save_channels(channels):
+            return
+        self.channels = channels
+        self.input_value.set("")
+        self.initial_checks.add(channel_id)
+        self._refresh_list()
+        self._set_status("채널 등록 완료 · 방송 상태 확인 중…")
 
     def _refresh_list(self) -> None:
         menu = getattr(self, "channel_menu", None)
@@ -1222,6 +1251,23 @@ class AutoChzzkApp:
         if self.stop_event.is_set():
             return
         self.photo_pool.drain()
+        tree = self.search_results
+        if tree.winfo_ismapped() and self.search_photo_urls:
+            # Fetch only rows currently visible in the dropdown.
+            for y in range(1, tree.winfo_height() + 17, 17):
+                key = tree.identify_row(y)
+                url = self.search_photo_urls.get(key)
+                if not url:
+                    continue
+                def display(image, error, key=key, url=url):
+                    if self.search_photo_urls.get(key) != url:
+                        return
+                    self.search_photo_urls.pop(key)
+                    if image is not None:
+                        photo = ImageTk.PhotoImage(image, master=self.root)
+                        self.search_images[key] = photo
+                        tree.item(key, image=photo)
+                self.photo_pool.submit(("search-photo", key), lambda url=url: download_channel_photo(url), display)
         now = time.monotonic()
         for channel_id in self.photo_labels:
             if len(self.photo_pool.pending) >= self.photo_pool.capacity:
@@ -1675,9 +1721,6 @@ class AutoChzzkApp:
         self.status_clear_token += 1
         clear_token = self.status_clear_token
         self.status_value.set(message)
-        add_status = getattr(self, "add_status_label", None)
-        if add_status is not None and add_status.winfo_exists():
-            add_status.configure(fg=self.DANGER if is_error else self.MUTED)
         self.status_dot.itemconfigure(self.status_dot_item, fill=self.DANGER if is_error else self.ACCENT)
         if not self.status_frame.winfo_ismapped():
             self.status_frame.pack(fill="x", before=self.version_row)
