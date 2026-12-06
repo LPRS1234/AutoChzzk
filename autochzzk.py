@@ -436,6 +436,9 @@ class AutoChzzkApp:
         self.displayed_matches = 0
         self.search_images = {}
         self.search_photo_urls = {}
+        self.search_photo_cache = {}
+        self.search_photo_pool = LookupPool(workers=6)
+        self.search_photo_timer = None
         avatar = Image.new("RGBA", (26, 26), self.INPUT)
         draw = ImageDraw.Draw(avatar)
         draw.ellipse((9, 4, 17, 12), fill=self.MUTED)
@@ -471,7 +474,29 @@ class AutoChzzkApp:
         tree.column("followers", width=120, stretch=False, anchor="e")
         scroll = ttk.Scrollbar(panel, command=tree.yview, style="Dark.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
-        tree.configure(yscrollcommand=scroll.set)
+        tree.tag_configure("hover", background="#30433F", foreground=self.TEXT)
+        hovered = ""
+        def highlight(key):
+            nonlocal hovered
+            if key == hovered:
+                return
+            if hovered and tree.exists(hovered):
+                tree.item(hovered, tags=())
+            hovered = key
+            if key:
+                tree.item(key, tags=("hover",))
+        tree.bind("<Motion>", lambda event: highlight(tree.identify_row(event.y)))
+        tree.bind("<Leave>", lambda _event: highlight(""))
+        def viewport_changed(first, last):
+            scroll.set(first, last)
+            x, y = tree.winfo_pointerxy()
+            if tree.winfo_ismapped() and tree.winfo_containing(x, y) == tree:
+                highlight(tree.identify_row(y - tree.winfo_rooty()))
+            else:
+                highlight("")
+            if self.search_photo_urls and self.search_photo_timer is None:
+                self.search_photo_timer = self.root.after_idle(self._load_search_photos)
+        tree.configure(yscrollcommand=viewport_changed)
         self.more_results = ttk.Button(panel, text="더보기", style="Dark.TButton", command=self._show_next_matches)
         tree.pack(fill="both", expand=True)
         def select(event):
@@ -1214,6 +1239,8 @@ class AutoChzzkApp:
         page = self.ranked_matches[start:start + 10]
         for key, name, followers, url in page:
             photo = self.channel_photos.get(key)
+            if url and photo is None:
+                photo = self.search_photo_cache.get(url)
             results.insert("", "end", iid=key, text=name, image=photo or self.default_search_photo,
                            values=(f"팔로워 {followers:,}명",))
             if photo is not None:
@@ -1246,6 +1273,8 @@ class AutoChzzkApp:
         if not self._save_channels(channels):
             return
         self.channels = channels
+        if channel_id in self.search_images:
+            self.channel_photos[channel_id] = self.search_images[channel_id]
         self.input_value.set("")
         self.initial_checks.add(channel_id)
         self._refresh_list()
@@ -1276,14 +1305,16 @@ class AutoChzzkApp:
         self._update_monitor_status()
         self._update_refresh_controls()
 
-    def _load_channel_photos(self) -> None:
-        if self.stop_event.is_set():
-            return
-        self.photo_pool.drain()
+    def _load_search_photos(self) -> None:
+        self.search_photo_timer = None
+        pool = self.search_photo_pool
+        pool.drain()
         tree = self.search_results
         if tree.winfo_ismapped() and self.search_photo_urls:
             # Fetch only rows currently visible in the dropdown.
-            for y in range(1, tree.winfo_height() + 17, 17):
+            for y in range(1, tree.winfo_height(), 17):
+                if len(pool.pending) >= pool.capacity:
+                    break
                 key = tree.identify_row(y)
                 url = self.search_photo_urls.get(key)
                 if not url:
@@ -1294,9 +1325,19 @@ class AutoChzzkApp:
                     self.search_photo_urls.pop(key)
                     if image is not None:
                         photo = ImageTk.PhotoImage(image, master=self.root)
+                        if url not in self.search_photo_cache and len(self.search_photo_cache) >= 128:
+                            del self.search_photo_cache[next(iter(self.search_photo_cache))]
+                        self.search_photo_cache[url] = photo
                         self.search_images[key] = photo
                         tree.item(key, image=photo)
-                self.photo_pool.submit(("search-photo", key), lambda url=url: download_channel_photo(url), display)
+                pool.submit((key, url), lambda url=url: download_channel_photo(url), display)
+        if pool.pending:
+            self.search_photo_timer = self.root.after(40, self._load_search_photos)
+
+    def _load_channel_photos(self) -> None:
+        if self.stop_event.is_set():
+            return
+        self.photo_pool.drain()
         now = time.monotonic()
         for channel_id in self.photo_labels:
             if len(self.photo_pool.pending) >= self.photo_pool.capacity:
@@ -1818,6 +1859,9 @@ class AutoChzzkApp:
                 pass
             self._copied_pairing_secret = None
         self.photo_pool.close()
+        self.search_photo_pool.close()
+        if self.search_photo_timer is not None:
+            self.root.after_cancel(self.search_photo_timer)
         self.lookup_pool.close()
         if self.extension_server is not None: self.extension_server.shutdown(); self.extension_server.server_close()
         clear_show_window_callback()

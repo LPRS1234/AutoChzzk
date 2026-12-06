@@ -463,6 +463,23 @@ class ListLayoutUITests(unittest.TestCase):
             self.assertEqual(len(app.search_results.get_children()), 10)
             search.assert_called_once_with("Synthetic")
 
+    def test_hover_moves_between_results_without_selecting_a_channel(self):
+        app = self.app
+        self.root.deiconify()
+        tree = app.search_results
+        for key in ("first", "second"):
+            tree.insert("", "end", iid=key, text=key)
+        app.search_panel.place(in_=app.search_bar, rely=1, relwidth=1)
+        app.search_panel.lift()
+        self.root.update()
+        for key in tree.get_children():
+            x, y, _, height = tree.bbox(key)
+            tree.event_generate("<Motion>", x=x+5, y=y+height//2)
+            self.assertEqual(tree.tag_has("hover"), (key,))
+        self.assertFalse(tree.selection())
+        tree.event_generate("<Leave>")
+        self.assertFalse(tree.tag_has("hover"))
+
     def test_search_wheel_does_not_scroll_registered_list(self):
         app = self.app
         self.root.deiconify()
