@@ -20,7 +20,7 @@ class AnimatedToggle(tk.Canvas):
         text_color: str = '#F4F6F8',
     ) -> None:
         super().__init__(
-            parent, width=82, height=32, bg=bg, bd=0, takefocus=1,
+            parent, width=70, height=28, bg=bg, bd=0, takefocus=1,
             highlightthickness=0, cursor='hand2',
         )
         self._value = bool(value)
@@ -40,20 +40,20 @@ class AnimatedToggle(tk.Canvas):
         )
 
         self.create_text(
-            16, 16, font=(UI_FONT, 8, 'bold'), tags='label',
+            14, 14, font=(UI_FONT, 8, 'bold'), tags='label',
         )
         # Draw curves at 4x size, then reduce them to blend edge pixels.
         scale = 4
-        knob = Image.new('RGBA', (18 * scale, 18 * scale))
+        knob = Image.new('RGBA', (14 * scale, 14 * scale))
         ImageDraw.Draw(knob).ellipse(
-            (0, 0, 18 * scale - 1, 18 * scale - 1),
+            (0, 0, knob.width - 1, knob.height - 1),
             fill=tuple(component // 257 for component in self.winfo_rgb(text_color)),
         )
         self._knob_image = ImageTk.PhotoImage(
-            knob.resize((18, 18), Image.Resampling.LANCZOS), master=self,
+            knob.resize((14, 14), Image.Resampling.LANCZOS), master=self,
         )
-        self.create_image(34, 2, anchor='nw', tags='track')
-        self.create_image(39, 7, image=self._knob_image, anchor='nw', tags='knob')
+        self.create_image(28, 2, anchor='nw', tags='track')
+        self.create_image(33, 7, image=self._knob_image, anchor='nw', tags='knob')
         self._render()
         self.bind('<Button-1>', self._activate)
         self.bind('<space>', self._activate)
@@ -101,26 +101,26 @@ class AnimatedToggle(tk.Canvas):
         self._render()
 
     def _render(self) -> None:
-        left = 39 + 20 * self._position
+        left = 33 + 16 * self._position
         self.coords('knob', left, 7)
         color = tuple(
             round(off + (on - off) * self._position)
             for off, on in zip(self._off_rgb, self._accent_rgb)
         )
         scale = 4
-        track = Image.new('RGBA', (48 * scale, 28 * scale))
+        track = Image.new('RGBA', (40 * scale, 24 * scale))
         drawing = ImageDraw.Draw(track)
         if not self._mouse_focus and self.focus_get() is self:
             drawing.rounded_rectangle(
-                (0, 0, 48 * scale - 1, 28 * scale - 1),
-                radius=14 * scale, outline=self._accent_rgb, width=scale,
+                (0, 0, track.width - 1, track.height - 1),
+                radius=12 * scale, outline=self._accent_rgb, width=scale,
             )
         drawing.rounded_rectangle(
-            (2 * scale, 2 * scale, 46 * scale - 1, 26 * scale - 1),
-            radius=12 * scale, fill=color,
+            (4 * scale, 2 * scale, 36 * scale - 1, 22 * scale - 1),
+            radius=10 * scale, fill=color,
         )
         self._track_image = ImageTk.PhotoImage(
-            track.resize((48, 28), Image.Resampling.LANCZOS), master=self,
+            track.resize((40, 24), Image.Resampling.LANCZOS), master=self,
         )
         self.itemconfigure('track', image=self._track_image)
         self.itemconfigure(

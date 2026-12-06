@@ -1,5 +1,6 @@
 from queue import SimpleQueue
 from pathlib import Path
+import sys
 import threading
 import tkinter as tk
 import unittest
@@ -479,6 +480,22 @@ class ListLayoutUITests(unittest.TestCase):
         self.assertFalse(tree.selection())
         tree.event_generate("<Leave>")
         self.assertFalse(tree.tag_has("hover"))
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows input method')
+    def test_search_selection_is_replaced_when_korean_composition_starts(self):
+        entry = self.app.search_entry
+        self.root.geometry('620x650+30000+30000')
+        self.root.deiconify()
+        self.root.update()
+        entry.focus_force()
+        self.root.update()
+        entry.insert(0, 'previous query')
+        entry.event_generate('<Control-KeyPress-a>')
+        self.assertTrue(entry.selection_present())
+        self.assertEqual(entry.get(), 'previous query')
+        entry.event_generate('<KeyPress>', keycode=0xE5)  # VK_PROCESSKEY
+        self.assertEqual(entry.get(), '')
+        self.assertFalse(entry.selection_present())
 
     def test_search_wheel_does_not_scroll_registered_list(self):
         app = self.app

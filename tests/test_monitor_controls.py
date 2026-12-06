@@ -1,3 +1,4 @@
+import gc
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -8,6 +9,11 @@ from autochzzk_core.extension import ChromeTabState
 
 
 class MonitorControlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Finalize images from earlier Tk tests on the main thread.
+        gc.collect()
+
     def setUp(self):
         self.app = AutoChzzkApp.__new__(AutoChzzkApp)
         self.app.channels = [

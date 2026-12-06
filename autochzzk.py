@@ -73,6 +73,7 @@ except ImportError:
 
 class AutoChzzkApp:
     BG, SURFACE, INPUT = "#16171D", "#22242C", "#2C2F38"
+    CHANNEL_NAME_FONT = (UI_FONT, -20, "bold")
     ACCENT, TEXT, MUTED, DANGER = "#00E5A8", "#F4F6F8", "#A7ABB7", "#FF6B7A"
 
     def __init__(self, root: tk.Tk) -> None:
@@ -463,17 +464,23 @@ class AutoChzzkApp:
         entry.bind("<FocusIn>", update_hint)
         entry.bind("<FocusOut>", update_hint)
         entry.bind("<Return>", lambda _event: self.add_channel())
+        if sys.platform == "win32":
+            def replace_selection_for_ime(event):
+                # VK_PROCESSKEY arrives before the IME commits the first character.
+                if event.keycode == 0xE5 and not event.char and entry.selection_present():
+                    entry.delete("sel.first", "sel.last")
+            entry.bind("<KeyPress>", replace_selection_for_ime)
 
         panel = self.search_panel = tk.Frame(parent, bg=self.SURFACE, highlightthickness=1,
                                             highlightbackground="#40444F")
         style = ttk.Style()
         style.configure("Search.Treeview", background=self.SURFACE, fieldbackground=self.SURFACE,
-                        foreground=self.TEXT, rowheight=34, borderwidth=0, font=(UI_FONT, 10))
+                        foreground=self.TEXT, rowheight=34, borderwidth=0, font=self.CHANNEL_NAME_FONT)
         style.map("Search.Treeview", background=[("selected", "#28443F")], foreground=[("selected", self.ACCENT)])
         tree = self.search_results = ttk.Treeview(panel, columns=("followers",), show="tree",
                                                   style="Search.Treeview", selectmode="browse", cursor="hand2")
         tree.column("#0", width=180, stretch=True)
-        tree.column("followers", width=120, stretch=False, anchor="e")
+        tree.column("followers", width=172, stretch=False, anchor="e")
         scroll = ttk.Scrollbar(panel, command=tree.yview, style="Dark.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
         tree.tag_configure("hover", background="#30433F", foreground=self.TEXT)
@@ -1409,7 +1416,10 @@ class AutoChzzkApp:
                           fg=self.MUTED, bg=self.INPUT, bd=0)
         avatar.pack(side="left", padx=(0, 6))
         self.photo_labels[channel_id] = avatar
-        MarqueeText(name_row, channel.get("name") or channel["id"], fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 10, "bold")).pack(side="left", fill="x", expand=True)
+        MarqueeText(name_row, channel.get("name") or channel_id,
+                    fg=self.TEXT, bg=self.SURFACE, font=self.CHANNEL_NAME_FONT, height=28).pack(
+                        side="left", fill="x", expand=True,
+                    )
         live_text, live_color = self._live_status_display(channel["id"])
         live_status = MarqueeText(details, live_text, fg=live_color, bg=self.SURFACE, font=(UI_FONT, 8), height=20)
         live_status.pack(fill="x", pady=(2, 0))
