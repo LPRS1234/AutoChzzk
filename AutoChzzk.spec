@@ -5,7 +5,7 @@ a = Analysis(
     ['autochzzk.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets/logo/app-icon.png', 'assets/logo'), ('assets/logo/app-icon.ico', 'assets/logo')],
+    datas=[('assets/logo/app-icon.png', 'assets/logo'), ('assets/logo/app-icon.ico', 'assets/logo'), ('assets/fonts', 'assets/fonts')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

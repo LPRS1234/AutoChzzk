@@ -8,6 +8,8 @@ from typing import Callable
 
 from PIL import Image, ImageDraw, ImageTk
 
+from .config import UI_FONT
+
 
 class AnimatedToggle(tk.Canvas):
     """A compact switch whose caller approves and persists each state change."""
@@ -38,7 +40,7 @@ class AnimatedToggle(tk.Canvas):
         )
 
         self.create_text(
-            16, 16, font=('Segoe UI', 8, 'bold'), tags='label',
+            16, 16, font=(UI_FONT, 8, 'bold'), tags='label',
         )
         # Draw curves at 4x size, then reduce them to blend edge pixels.
         scale = 4
@@ -241,11 +243,11 @@ class ChannelOptionsMenu(tk.Toplevel):
         metadata.pack(fill='x', padx=8, pady=(3, 6))
         tk.Label(
             metadata, text='확인 간격', bg=bg, fg=muted,
-            font=('Malgun Gothic', 9),
+            font=(UI_FONT, 9),
         ).pack(side='left')
         tk.Label(
             metadata, text=f'{interval}초마다', bg=bg, fg=muted,
-            font=('Malgun Gothic', 9),
+            font=(UI_FONT, 9),
         ).pack(side='right')
         tk.Frame(body, bg='#414550', height=1).pack(fill='x', padx=8, pady=(0, 6))
         entries = ([('지금 확인', text_color)] if refresh_command is not None else []) + [
@@ -255,7 +257,7 @@ class ChannelOptionsMenu(tk.Toplevel):
             button = tk.Button(
                 body, text=label, command=lambda value=index: self._invoke(value),
                 bg=bg, fg=color, activebackground=self._hover_bg, activeforeground=color,
-                font=('Malgun Gothic', 10), anchor='w', padx=10, pady=7,
+                font=(UI_FONT, 10), anchor='w', padx=10, pady=7,
                 relief='flat', bd=0, highlightthickness=0, takefocus=1, cursor='hand2',
             )
             button.pack(fill='x')

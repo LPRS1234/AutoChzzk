@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "AutoChzzk"
-APP_VERSION = "2.8.1"
+APP_VERSION = "2.8.2"
 UPDATE_API_URL = "https://api.github.com/repos/LPRS1234/AutoChzzk/releases/latest"
 UPDATE_CHECK_INTERVAL_SECONDS = 6 * 60 * 60
 MUTEX_NAME = "Local\\AutoChzzk_SingleInstance_1"
@@ -43,6 +43,19 @@ URL_ID_PATTERN = re.compile(
     r"chzzk\.naver\.com/(?:live/)?([0-9a-f]{32})(?:[/?#]|$)",
     re.IGNORECASE,
 )
+
+
+UI_FONT = "Pretendard"
+
+
+def register_ui_fonts() -> None:
+    """Make the bundled fonts available to this Windows process before Tk starts."""
+    if sys.platform == "win32":
+        import ctypes
+
+        for weight in ("Regular", "Bold"):
+            path = RESOURCE_DIR / "assets" / "fonts" / f"Pretendard-{weight}.ttf"
+            ctypes.windll.gdi32.AddFontResourceExW(str(path), 0x10, None)
 
 
 def enable_windows_dpi_awareness() -> None:

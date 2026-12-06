@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import font as tkfont, messagebox, ttk
 
 from autochzzk_core.chrome_profiles import ProfileReadError, get_chrome_profiles
 from autochzzk_core.changelog import RELEASE_NOTES
@@ -40,6 +40,8 @@ from autochzzk_core.config import (
     REQUIRED_EXTENSION_VERSION,
     UPDATE_CHECK_INTERVAL_SECONDS,
     enable_windows_dpi_awareness,
+    register_ui_fonts,
+    UI_FONT,
 )
 from autochzzk_core.extension import (
     CHROME_TABS,
@@ -169,21 +171,21 @@ class AutoChzzkApp:
 
     def _configure_styles(self) -> None:
         style = ttk.Style(); style.theme_use("clam")
-        style.configure("Accent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=("Malgun Gothic", 10, "bold"), padding=(13, 9))
+        style.configure("Accent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=(UI_FONT, 10, "bold"), padding=(13, 9))
         style.map("Accent.TButton", background=[("active", "#38EDBB")])
-        style.configure("Dark.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=("Malgun Gothic", 9, "bold"), padding=(10, 7))
+        style.configure("Dark.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=(UI_FONT, 9, "bold"), padding=(10, 7))
         style.map("Dark.TButton", background=[("active", "#50545F")])
-        style.configure("Small.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=("Malgun Gothic", 8, "bold"), padding=(5, 5))
+        style.configure("Small.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=(UI_FONT, 8, "bold"), padding=(5, 5))
         style.map("Small.TButton", background=[("active", "#50545F")])
-        style.configure("HeaderRefresh.TButton", background=self.BG, foreground=self.TEXT, borderwidth=0, font=("Malgun Gothic", 8, "bold"), padding=(3, 3))
+        style.configure("HeaderRefresh.TButton", background=self.BG, foreground=self.TEXT, borderwidth=0, font=(UI_FONT, 8, "bold"), padding=(3, 3))
         style.map("HeaderRefresh.TButton", background=[("active", self.BG), ("pressed", self.BG)])
-        style.configure("Exit.TButton", background=self.INPUT, foreground=self.TEXT, borderwidth=0, font=("Malgun Gothic", 9), padding=(10, 5))
+        style.configure("Exit.TButton", background=self.INPUT, foreground=self.TEXT, borderwidth=0, font=(UI_FONT, 9), padding=(10, 5))
         style.map("Exit.TButton", background=[("active", "#3A3D47"), ("pressed", "#3A3D47")])
-        style.configure("SmallAccent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=("Malgun Gothic", 8, "bold"), padding=(5, 5))
+        style.configure("SmallAccent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=(UI_FONT, 8, "bold"), padding=(5, 5))
         style.map("SmallAccent.TButton", background=[("active", "#38EDBB")])
-        style.configure("DialogAccent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=("Malgun Gothic", 9, "bold"), padding=(10, 7))
+        style.configure("DialogAccent.TButton", background=self.ACCENT, foreground="#08251D", borderwidth=0, font=(UI_FONT, 9, "bold"), padding=(10, 7))
         style.map("DialogAccent.TButton", background=[("active", "#38EDBB")])
-        style.configure("DialogDark.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=("Malgun Gothic", 9, "bold"), padding=(10, 7))
+        style.configure("DialogDark.TButton", background="#3A3D47", foreground=self.TEXT, borderwidth=0, font=(UI_FONT, 9, "bold"), padding=(10, 7))
         style.map("DialogDark.TButton", background=[("active", "#50545F")])
         style.configure("Dark.TCombobox", fieldbackground=self.INPUT, background="#3A3D47", foreground=self.TEXT, bordercolor="#40444F", lightcolor="#40444F", darkcolor="#40444F", arrowcolor=self.TEXT, padding=5)
         style.map("Dark.TCombobox", fieldbackground=[("readonly", self.INPUT), ("focus", self.INPUT)], background=[("active", "#50545F")], bordercolor=[("focus", self.ACCENT)], arrowcolor=[("active", self.ACCENT)])
@@ -202,8 +204,8 @@ class AutoChzzkApp:
         outer.pack(fill="both", expand=True)
         brand = tk.Frame(outer, bg=self.BG)
         brand.pack(fill="x", pady=(0, 23))
-        tk.Label(brand, text="▎", fg=self.ACCENT, bg=self.BG, font=("Segoe UI", 11, "bold")).pack(side="left")
-        tk.Label(brand, text=APP_NAME, fg=self.TEXT, bg=self.BG, font=("Segoe UI", 10, "bold")).pack(side="left")
+        tk.Label(brand, text="▎", fg=self.ACCENT, bg=self.BG, font=(UI_FONT, 11, "bold")).pack(side="left")
+        tk.Label(brand, text=APP_NAME, fg=self.TEXT, bg=self.BG, font=(UI_FONT, 10, "bold")).pack(side="left")
         heading = tk.Frame(outer, bg=self.BG)
         heading.pack(fill="x", pady=(0, 20))
         actions = tk.Frame(heading, bg=self.BG)
@@ -211,8 +213,8 @@ class AutoChzzkApp:
         ttk.Button(actions, text="설정", style="HeaderRefresh.TButton", command=self.show_settings, cursor="hand2").pack(side="left")
         titles = tk.Frame(heading, bg=self.BG)
         titles.pack(side="left", fill="x", expand=True)
-        tk.Label(titles, text="내 채널", fg=self.TEXT, bg=self.BG, font=("Malgun Gothic", 18, "bold")).pack(anchor="w")
-        self.count_label = tk.Label(titles, fg=self.MUTED, bg=self.BG, font=("Malgun Gothic", 8))
+        tk.Label(titles, text="내 채널", fg=self.TEXT, bg=self.BG, font=(UI_FONT, 18, "bold")).pack(anchor="w")
+        self.count_label = tk.Label(titles, fg=self.MUTED, bg=self.BG, font=(UI_FONT, 8))
         self.count_label.pack(anchor="w", pady=(4, 0))
 
         self._build_channel_search(outer)
@@ -224,11 +226,11 @@ class AutoChzzkApp:
 
         self.extension_notice = tk.Frame(outer, bg=self.SURFACE, padx=13, pady=10)
         ttk.Button(self.extension_notice, text="연결 설정", style="Small.TButton", command=self.show_settings, cursor="hand2").pack(side="right", padx=(10, 0))
-        tk.Label(self.extension_notice, textvariable=self.extension_status_value, fg=self.DANGER, bg=self.SURFACE, font=("Malgun Gothic", 8), wraplength=340, justify="left").pack(side="left", fill="x", expand=True)
+        tk.Label(self.extension_notice, textvariable=self.extension_status_value, fg=self.DANGER, bg=self.SURFACE, font=(UI_FONT, 8), wraplength=340, justify="left").pack(side="left", fill="x", expand=True)
         self.list_heading = tk.Frame(outer, bg=self.BG)
         self.list_heading.pack(fill="x", pady=(0, 8))
-        tk.Label(self.list_heading, text="채널 / 방송 상태", fg=self.MUTED, bg=self.BG, font=("Malgun Gothic", 8)).pack(side="left", padx=(16, 0))
-        tk.Label(self.list_heading, text="자동 감지", fg=self.MUTED, bg=self.BG, font=("Malgun Gothic", 8)).pack(side="right", padx=(0, 42))
+        tk.Label(self.list_heading, text="채널 / 방송 상태", fg=self.MUTED, bg=self.BG, font=(UI_FONT, 8)).pack(side="left", padx=(16, 0))
+        tk.Label(self.list_heading, text="자동 감지", fg=self.MUTED, bg=self.BG, font=(UI_FONT, 8)).pack(side="right", padx=(0, 42))
 
         footer = tk.Frame(outer, bg=self.BG)
         footer.pack(fill="x", side="bottom", pady=(14, 0))
@@ -236,18 +238,18 @@ class AutoChzzkApp:
         self.status_dot = tk.Canvas(self.status_frame, width=10, height=10, bg="#1D2C29", highlightthickness=0)
         self.status_dot_item = self.status_dot.create_oval(3, 3, 7, 7, fill=self.ACCENT, outline="")
         self.status_dot.pack(side="left", padx=(0, 7))
-        tk.Label(self.status_frame, textvariable=self.status_value, fg=self.TEXT, bg="#1D2C29", font=("Malgun Gothic", 8), wraplength=460, justify="left", anchor="w").pack(side="left", fill="x", expand=True)
+        tk.Label(self.status_frame, textvariable=self.status_value, fg=self.TEXT, bg="#1D2C29", font=(UI_FONT, 8), wraplength=460, justify="left", anchor="w").pack(side="left", fill="x", expand=True)
         self.version_row = tk.Frame(footer, bg=self.BG)
         self.version_row.pack(fill="x", pady=(8, 0))
-        self.extension_status_dot = tk.Label(self.version_row, text="●", fg=self.MUTED, bg=self.BG, font=("Segoe UI", 7))
+        self.extension_status_dot = tk.Label(self.version_row, text="●", fg=self.MUTED, bg=self.BG, font=(UI_FONT, 7))
         self.extension_status_dot.pack(side="left", padx=(0, 6))
-        self.current_profile_label = tk.Label(self.version_row, text=self.profile_value.get(), fg=self.MUTED, bg=self.BG, font=("Malgun Gothic", 8), width=13, anchor="w", cursor="hand2")
+        self.current_profile_label = tk.Label(self.version_row, text=self.profile_value.get(), fg=self.MUTED, bg=self.BG, font=(UI_FONT, 8), width=13, anchor="w", cursor="hand2")
         self.current_profile_label.pack(side="left")
         self.current_profile_label.bind("<Button-1>", lambda _event: self.show_settings())
-        tk.Button(self.version_row, textvariable=self.connection_state_value, command=self.show_settings, bg=self.BG, fg=self.MUTED, activebackground=self.BG, activeforeground=self.TEXT, relief="flat", bd=0, font=("Malgun Gothic", 8), cursor="hand2").pack(side="left")
+        tk.Button(self.version_row, textvariable=self.connection_state_value, command=self.show_settings, bg=self.BG, fg=self.MUTED, activebackground=self.BG, activeforeground=self.TEXT, relief="flat", bd=0, font=(UI_FONT, 8), cursor="hand2").pack(side="left")
         self.quit_button = ttk.Button(self.version_row, text="앱 종료", command=self.on_close, style="Exit.TButton", cursor="hand2")
         self.quit_button.pack(side="right", padx=(12, 0))
-        self.version_summary_button = tk.Button(self.version_row, textvariable=self.version_summary_value, command=self.show_changelog, bg=self.BG, fg=self.MUTED, activebackground=self.BG, activeforeground=self.TEXT, relief="flat", bd=0, font=("Segoe UI", 8), cursor="hand2")
+        self.version_summary_button = tk.Button(self.version_row, textvariable=self.version_summary_value, command=self.show_changelog, bg=self.BG, fg=self.MUTED, activebackground=self.BG, activeforeground=self.TEXT, relief="flat", bd=0, font=(UI_FONT, 8), cursor="hand2")
         self.version_summary_button.pack(side="right")
         self.update_button = ttk.Button(self.version_row, text="업데이트", command=self._request_update, style="SmallAccent.TButton", cursor="hand2")
         self._refresh_update_button()
@@ -278,7 +280,7 @@ class AutoChzzkApp:
         dialog = self.settings_dialog = tk.Frame(self.root, bg="#101116")
         self.settings_previous_focus = None
         panel = tk.Frame(dialog, bg=self.SURFACE, padx=22, pady=20, highlightthickness=1, highlightbackground="#3A3D47")
-        tk.Label(panel, text="설정", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 14, "bold")).pack(anchor="w", pady=(0, 16))
+        tk.Label(panel, text="설정", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 14, "bold")).pack(anchor="w", pady=(0, 16))
         ttk.Button(panel, text="닫기", style="DialogAccent.TButton", command=self._close_settings_dialog, cursor="hand2").pack(side="bottom", anchor="e", pady=(16, 0))
         body = tk.Frame(panel, bg=self.SURFACE)
         body.pack(fill="both", expand=True)
@@ -292,27 +294,27 @@ class AutoChzzkApp:
 
         profile_section = tk.Frame(card, bg=self.SURFACE)
         profile_section.pack(fill="x")
-        tk.Label(profile_section, text="사용할 Chrome 프로필", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 9, "bold")).pack(anchor="w", pady=(0, 9))
-        self.profile_single_label = tk.Label(profile_section, textvariable=self.profile_value, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 9))
+        tk.Label(profile_section, text="사용할 Chrome 프로필", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 9, "bold")).pack(anchor="w", pady=(0, 9))
+        self.profile_single_label = tk.Label(profile_section, textvariable=self.profile_value, fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 9))
         self.profile_editor = tk.Frame(profile_section, bg=self.SURFACE)
-        self.profile_selector = ttk.Combobox(self.profile_editor, textvariable=self.profile_value, values=list(self.profile_labels), state="readonly", width=26, font=("Malgun Gothic", 9), style="Dark.TCombobox")
+        self.profile_selector = ttk.Combobox(self.profile_editor, textvariable=self.profile_value, values=list(self.profile_labels), state="readonly", width=26, font=(UI_FONT, 9), style="Dark.TCombobox")
         self.profile_selector.pack(side="left", fill="x", expand=True, padx=(0, 8))
         self.profile_selector.bind("<<ComboboxSelected>>", lambda _event: self.root.after_idle(self._clear_profile_selector_highlight))
         ttk.Button(self.profile_editor, text="적용", style="DialogDark.TButton", command=self.select_chrome_profile, cursor="hand2").pack(side="right")
         self._refresh_profile_controls()
 
         tk.Frame(card, bg="#3A3D47", height=1).pack(fill="x", pady=20)
-        tk.Label(card, text="확장 프로그램", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 9, "bold")).pack(anchor="w")
-        extension_label = tk.Label(card, textvariable=self.extension_status_value, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8), wraplength=390, justify="left")
+        tk.Label(card, text="확장 프로그램", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 9, "bold")).pack(anchor="w")
+        extension_label = tk.Label(card, textvariable=self.extension_status_value, fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8), wraplength=390, justify="left")
         extension_label.pack(anchor="w", pady=(5, 12))
         extension_actions = tk.Frame(card, bg=self.SURFACE)
         extension_actions.pack(fill="x")
         for label, command in (("연결 재확인", self.recheck_extension_status), ("설치 안내", self.show_extension_install_guide), ("연결 코드", self.show_extension_pairing)):
             ttk.Button(extension_actions, text=label, style="DialogDark.TButton", command=command, cursor="hand2").pack(side="left", padx=(0, 7))
-        tk.Label(card, text="방송 종료 시 앱이 자동으로 연 탭만 닫습니다.", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8)).pack(anchor="w", pady=(10, 0))
+        tk.Label(card, text="방송 종료 시 앱이 자동으로 연 탭만 닫습니다.", fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8)).pack(anchor="w", pady=(10, 0))
         tk.Frame(card, bg="#3A3D47", height=1).pack(fill="x", pady=20)
-        tk.Label(card, text=f"{APP_NAME} {APP_VERSION}", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 9, "bold")).pack(anchor="w")
-        self.version_label = tk.Label(card, textvariable=self.version_value, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8), wraplength=390, justify="left")
+        tk.Label(card, text=f"{APP_NAME} {APP_VERSION}", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 9, "bold")).pack(anchor="w")
+        self.version_label = tk.Label(card, textvariable=self.version_value, fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8), wraplength=390, justify="left")
         self.version_label.pack(anchor="w", pady=(5, 10))
         ttk.Button(card, text="업데이트 내역", style="DialogDark.TButton", command=self.show_changelog, cursor="hand2").pack(anchor="w")
         tk.Frame(card, bg="#3A3D47", height=1).pack(fill="x", pady=20)
@@ -449,7 +451,7 @@ class AutoChzzkApp:
         ttk.Button(bar, text="검색", command=self.add_channel, style="Dark.TButton").pack(side="right")
         entry = self.search_entry = tk.Entry(bar, textvariable=self.input_value, bg=self.INPUT,
                                               fg=self.TEXT, insertbackground=self.TEXT, relief="flat",
-                                              font=("Malgun Gothic", 10))
+                                              font=(UI_FONT, 10))
         entry.pack(side="left", fill="x", expand=True, padx=9, ipady=6)
         hint = tk.Label(entry, text="채널명 또는 ID로 검색", fg=self.MUTED, bg=self.INPUT, cursor="xterm")
         hint.bind("<Button-1>", lambda _event: entry.focus_set())
@@ -466,7 +468,7 @@ class AutoChzzkApp:
                                             highlightbackground="#40444F")
         style = ttk.Style()
         style.configure("Search.Treeview", background=self.SURFACE, fieldbackground=self.SURFACE,
-                        foreground=self.TEXT, rowheight=34, borderwidth=0, font=("Malgun Gothic", 10))
+                        foreground=self.TEXT, rowheight=34, borderwidth=0, font=(UI_FONT, 10))
         style.map("Search.Treeview", background=[("selected", "#28443F")], foreground=[("selected", self.ACCENT)])
         tree = self.search_results = ttk.Treeview(panel, columns=("followers",), show="tree",
                                                   style="Search.Treeview", selectmode="browse", cursor="hand2")
@@ -523,8 +525,6 @@ class AutoChzzkApp:
         def changed(*_args):
             self._dismiss_search()
             update_hint()
-            if self.input_value.get().strip():
-                self.search_timer = self.root.after(450, self.add_channel)
         self.input_value.trace_add("write", changed)
         def outside(event):
             if not any(str(event.widget).startswith(str(w)) for w in (bar, panel)):
@@ -952,8 +952,8 @@ class AutoChzzkApp:
 
         card = tk.Frame(dialog, bg=self.SURFACE, padx=24, pady=21)
         card.pack(fill="both", expand=True)
-        tk.Label(card, text=title, fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 12, "bold")).pack(anchor="w")
-        tk.Label(card, text=message, fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 9), justify="left", wraplength=340).pack(anchor="w", pady=(9, 20))
+        tk.Label(card, text=title, fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 12, "bold")).pack(anchor="w")
+        tk.Label(card, text=message, fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 9), justify="left", wraplength=340).pack(anchor="w", pady=(9, 20))
         buttons = tk.Frame(card, bg=self.SURFACE)
         buttons.pack(fill="x")
 
@@ -1117,8 +1117,8 @@ class AutoChzzkApp:
 
         card = tk.Frame(dialog, bg=self.SURFACE, padx=22, pady=20)
         card.pack(fill="both", expand=True)
-        tk.Label(card, text="업데이트 내역", fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 13, "bold")).pack(anchor="w")
-        tk.Label(card, text="배포된 버전의 주요 변경 사항입니다.", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8)).pack(anchor="w", pady=(3, 12))
+        tk.Label(card, text="업데이트 내역", fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 13, "bold")).pack(anchor="w")
+        tk.Label(card, text="배포된 버전의 주요 변경 사항입니다.", fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8)).pack(anchor="w", pady=(3, 12))
 
         content_frame = tk.Frame(card, bg=self.INPUT)
         content_frame.pack(fill="both", expand=True)
@@ -1131,7 +1131,7 @@ class AutoChzzkApp:
             relief="flat",
             bd=0,
             wrap="word",
-            font=("Malgun Gothic", 9),
+            font=(UI_FONT, 9),
             padx=14,
             pady=12,
             height=20,
@@ -1140,7 +1140,7 @@ class AutoChzzkApp:
         scrollbar.configure(command=notes.yview)
         scrollbar.pack(side="right", fill="y")
         notes.pack(side="left", fill="both", expand=True)
-        notes.tag_configure("version", foreground=self.ACCENT, font=("Malgun Gothic", 10, "bold"), spacing1=4)
+        notes.tag_configure("version", foreground=self.ACCENT, font=(UI_FONT, 10, "bold"), spacing1=4)
         notes.tag_configure("item", foreground=self.TEXT, spacing1=3)
         for version, entries in RELEASE_NOTES:
             notes.insert("end", f"{version}\n", "version")
@@ -1298,7 +1298,7 @@ class AutoChzzkApp:
         CHROME_TABS.set_log_power_channels({channel["id"] for channel in self.channels})
         self.check_status_widgets = {}
         self._update_channel_count()
-        if not self.channels: tk.Label(self.list_frame, text="아직 등록된 채널이 없습니다.", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 10), pady=28).pack()
+        if not self.channels: tk.Label(self.list_frame, text="아직 등록된 채널이 없습니다.", fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 10), pady=28).pack()
         for channel in self.channels:
             self._make_channel_row(channel)
             if self.editing_channel_id == channel["id"]: self._make_interval_editor(channel)
@@ -1387,7 +1387,7 @@ class AutoChzzkApp:
         self.channel_rows[channel["id"]] = row
         actions = tk.Frame(row, bg=self.SURFACE)
         actions.pack(side="right", anchor="center")
-        tk.Button(actions, text="⋯", command=lambda value=channel["id"]: self.show_channel_menu(value), bg=self.SURFACE, fg=self.MUTED, activebackground=self.INPUT, activeforeground=self.TEXT, relief="flat", bd=0, width=2, font=("Segoe UI", 15), cursor="hand2").pack(side="right", padx=(9, 0))
+        tk.Button(actions, text="⋯", command=lambda value=channel["id"]: self.show_channel_menu(value), bg=self.SURFACE, fg=self.MUTED, activebackground=self.INPUT, activeforeground=self.TEXT, relief="flat", bd=0, width=2, font=(UI_FONT, 15), cursor="hand2").pack(side="right", padx=(9, 0))
         detection_button = AnimatedToggle(actions, value=bool(channel.get("enabled")), command=lambda value=channel["id"]: self.toggle_channel(value), bg=self.SURFACE, accent=self.ACCENT, muted=self.MUTED, text_color=self.TEXT)
         detection_button.pack(side="right")
         self.detection_buttons[channel["id"]] = detection_button
@@ -1395,10 +1395,10 @@ class AutoChzzkApp:
         details.pack(side="left", fill="both", expand=True, padx=(0, 10))
         name_row = tk.Frame(details, bg=self.SURFACE)
         name_row.pack(fill="x")
-        watching_indicator = tk.Label(name_row, bg=self.SURFACE, font=("Malgun Gothic", 8))
+        watching_indicator = tk.Label(name_row, bg=self.SURFACE, font=(UI_FONT, 8))
         watching_indicator.pack(side="right", padx=(7, 0))
         self.watching_indicators[channel["id"]] = watching_indicator
-        log_power = tk.Label(name_row, text="통나무 —", fg=self.MUTED, bg=self.SURFACE, font=("Malgun Gothic", 8))
+        log_power = tk.Label(name_row, text="통나무 —", fg=self.MUTED, bg=self.SURFACE, font=(UI_FONT, 8))
         log_power.pack(side="right", padx=(7, 0))
         self.log_power_labels[channel["id"]] = log_power
         channel_id = channel["id"]
@@ -1407,13 +1407,13 @@ class AutoChzzkApp:
                           fg=self.MUTED, bg=self.INPUT, bd=0)
         avatar.pack(side="left", padx=(0, 6))
         self.photo_labels[channel_id] = avatar
-        MarqueeText(name_row, channel.get("name") or channel["id"], fg=self.TEXT, bg=self.SURFACE, font=("Malgun Gothic", 10, "bold")).pack(side="left", fill="x", expand=True)
+        MarqueeText(name_row, channel.get("name") or channel["id"], fg=self.TEXT, bg=self.SURFACE, font=(UI_FONT, 10, "bold")).pack(side="left", fill="x", expand=True)
         live_text, live_color = self._live_status_display(channel["id"])
-        live_status = MarqueeText(details, live_text, fg=live_color, bg=self.SURFACE, font=("Malgun Gothic", 8), height=20)
+        live_status = MarqueeText(details, live_text, fg=live_color, bg=self.SURFACE, font=(UI_FONT, 8), height=20)
         live_status.pack(fill="x", pady=(2, 0))
         self.live_status_widgets[channel["id"]] = live_status
         check_text, check_color = self._check_status_display(channel["id"])
-        check_status = tk.Label(details, text=check_text, fg=check_color, bg=self.SURFACE, font=("Malgun Gothic", 8), anchor="w", bd=0, padx=1, pady=3)
+        check_status = tk.Label(details, text=check_text, fg=check_color, bg=self.SURFACE, font=(UI_FONT, 8), anchor="w", bd=0, padx=1, pady=3)
         check_status.pack(fill="x", pady=(3, 0))
         self.check_status_widgets[channel["id"]] = check_status
         tk.Frame(self.list_frame, bg=self.INPUT, height=1).pack(fill="x")
@@ -1567,12 +1567,12 @@ class AutoChzzkApp:
             pack_options["after"] = row
         editor.pack(**pack_options)
         self.interval_editors[channel["id"]] = editor
-        tk.Label(editor, text="확인 간격", fg=self.TEXT, bg="#373B45", font=("Malgun Gothic", 9, "bold")).pack(side="left")
-        tk.Label(editor, text="최소 15초", fg=self.MUTED, bg="#373B45", font=("Malgun Gothic", 8)).pack(side="left", padx=(7, 10))
+        tk.Label(editor, text="확인 간격", fg=self.TEXT, bg="#373B45", font=(UI_FONT, 9, "bold")).pack(side="left")
+        tk.Label(editor, text="최소 15초", fg=self.MUTED, bg="#373B45", font=(UI_FONT, 8)).pack(side="left", padx=(7, 10))
         interval_value = tk.StringVar(value=str(channel.get("interval", 60)))
-        interval_entry = tk.Entry(editor, textvariable=interval_value, width=5, bg=self.INPUT, fg=self.TEXT, insertbackground=self.TEXT, relief="flat", justify="center", font=("Consolas", 10))
+        interval_entry = tk.Entry(editor, textvariable=interval_value, width=5, bg=self.INPUT, fg=self.TEXT, insertbackground=self.TEXT, relief="flat", justify="center", font=(UI_FONT, 10))
         interval_entry.pack(side="left", ipady=6)
-        tk.Label(editor, text="초", fg=self.MUTED, bg="#373B45", font=("Malgun Gothic", 9)).pack(side="left", padx=5)
+        tk.Label(editor, text="초", fg=self.MUTED, bg="#373B45", font=(UI_FONT, 9)).pack(side="left", padx=5)
         ttk.Button(editor, text="닫기", style="Small.TButton", command=lambda value=channel["id"]: self.show_interval_editor(value), cursor="hand2", width=8).pack(side="right")
         ttk.Button(editor, text="설정 저장", style="SmallAccent.TButton", command=lambda value=channel["id"], field=interval_value: self.update_interval(value, field.get()), cursor="hand2", width=8).pack(side="right", padx=(0, 8))
         interval_entry.focus_set()
@@ -1884,7 +1884,10 @@ def main() -> None:
             except (OSError, ValueError):
                 pass
             return
+    register_ui_fonts()
     root = tk.Tk()
+    for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont", "TkCaptionFont"):
+        tkfont.nametofont(name, root=root).configure(family=UI_FONT)
     AutoChzzkApp(root)
     root.mainloop()
 
