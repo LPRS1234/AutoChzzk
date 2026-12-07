@@ -1,4 +1,4 @@
-(() => {
+globalThis.toggleAutoChzzkIsland = () => {
   if (globalThis.closeAutoChzzkIsland) return globalThis.closeAutoChzzkIsland();
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "closed" });
@@ -77,4 +77,4 @@
   find("#options").onclick = () => request("options");
   find("input").focus();
   refresh();
-})();
+};

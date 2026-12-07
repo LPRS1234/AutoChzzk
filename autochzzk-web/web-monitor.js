@@ -84,12 +84,12 @@ async function toggleIsland(tab) {
     await chrome.tabs.update(tab.id, { url: "chrome://newtab/" });
     return;
   }
-  if (/^chrome(?:-search)?:\/\/(?:newtab|new-tab-page|local-ntp)(?:[/?#]|$)/.test(url)) {
+  if (url === chrome.runtime.getURL("newtab.html") || /^chrome(?:-search)?:\/\/(?:newtab|new-tab-page|local-ntp)(?:[/?#]|$)/.test(url)) {
     await chrome.tabs.update(tab.id, { url: newTabMenu });
     return;
   }
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["island.js"] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["island.js", "toggle-island.js"] });
   } catch {
     await chrome.tabs.create({ url: chrome.runtime.getURL("island.html") });
   }

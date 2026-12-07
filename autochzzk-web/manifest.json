@@ -24,6 +24,10 @@
   },
   "content_scripts": [
     {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["island.js", "launcher.js"]
+    },
+    {
       "matches": [
         "https://chzzk.naver.com/live/*"
       ],
@@ -36,6 +40,11 @@
   "action": {
     "default_title": "AutoChzzk 섬 열기"
   },
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "web_accessible_resources": [{
+    "resources": ["logo.png"],
+    "matches": ["http://*/*", "https://*/*"]
+  }],
   "commands": {
     "toggle-island": { "suggested_key": { "default": "Alt+M" }, "description": "AutoChzzk 섬 열기 또는 닫기" }
   },

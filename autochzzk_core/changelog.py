@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 UNRELEASED_NOTES: tuple[str, ...] = (
+    "일반 웹페이지와 AutoChzzk 새 탭의 상단 중앙 로고를 클릭해 섬 메뉴를 열 수 있습니다.",
     "Chrome 새 탭에서 Alt+M을 누르면 같은 탭에서 섬 메뉴를 열고 닫습니다.",
     "AutoChzzk Web 확장과 연결하면 앱의 감지 채널을 전달하고, 앱 종료 후에는 웹 확장이 감지를 이어갑니다.",
     "Chrome 확장 프로그램 설정에서 자동으로 연 방송의 플레이어 시작 음량을 지정할 수 있습니다.",
