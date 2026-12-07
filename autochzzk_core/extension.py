@@ -25,6 +25,7 @@ class ChromeTabState:
         self.clients: dict[str, tuple[set[str], set[str], float, str]] = {}
         self.log_powers: dict[str, dict[str, int | None]] = {}
         self.log_power_channels: set[str] = set()
+        self.web_channels: dict[str, str] = {}
         self.selected_profile_keys: set[str] = set()
         self.last_focused_client_id: str | None = None
         self.pending_opens: dict[str, tuple[str, str, float]] = {}
@@ -79,6 +80,14 @@ class ChromeTabState:
     def requested_log_power_channels(self, client_id: str) -> list[str]:
         with self.lock:
             return sorted(self.log_power_channels) if client_id in self._selected_clients() else []
+
+    def set_web_channels(self, channels: dict[str, str]) -> None:
+        with self.lock:
+            self.web_channels = dict(list(channels.items())[:256])
+
+    def web_channels_for(self, client_id: str) -> dict[str, str] | None:
+        with self.lock:
+            return dict(self.web_channels) if client_id in self._selected_clients() else None
 
     def get_log_power(self, channel_id: str) -> int | None:
         with self.lock:
@@ -505,7 +514,9 @@ class ExtensionRequestHandler(BaseHTTPRequestHandler):
             CHROME_TABS.update(client_id, {value.lower() for value in channel_ids}, profile_keys, focused,
                                payload["extensionVersion"], {key.lower(): value for key, value in log_powers.items()})
             CHROME_TABS.acknowledge_commands(client_id, completed)
-            self._reply(payload={"ok": True, "openCommands": CHROME_TABS.pending_commands(client_id),
+            web_state = ({"desktopChannels": CHROME_TABS.web_channels_for(client_id)}
+                         if payload.get("webMonitor") is True else {})
+            self._reply(payload={"ok": True, **web_state, "openCommands": CHROME_TABS.pending_commands(client_id),
                                  "acknowledgedCommandIds": completed,
                                  "logPowerChannelIds": CHROME_TABS.requested_log_power_channels(client_id)})
         except (ValueError, UnicodeDecodeError):

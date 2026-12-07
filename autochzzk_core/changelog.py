@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 UNRELEASED_NOTES: tuple[str, ...] = (
+    "AutoChzzk Web 확장과 연결하면 앱의 감지 채널을 전달하고, 앱 종료 후에는 웹 확장이 감지를 이어갑니다.",
     "Chrome 확장 프로그램 설정에서 자동으로 연 방송의 플레이어 시작 음량을 지정할 수 있습니다.",
     "자동으로 연 방송 탭에서 재생 버튼과 활성화된 광고 건너뛰기 버튼을 자동으로 누릅니다.",
 )

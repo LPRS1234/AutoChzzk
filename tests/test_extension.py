@@ -29,6 +29,14 @@ class ChromeTabStateTests(unittest.TestCase):
         self.tabs.acknowledge_commands("selected-client", [command_id])
         self.assertEqual(self.tabs.pending_commands("selected-client"), [])
 
+    def test_web_channel_snapshot_is_limited_to_selected_profile(self):
+        channels = {"a" * 32: "Synthetic channel"}
+        self.tabs.set_web_channels(channels)
+        self.assertEqual(self.tabs.web_channels_for("selected-client"), channels)
+        self.assertIsNone(self.tabs.web_channels_for("other-client"))
+        self.tabs.set_web_channels({})
+        self.assertEqual(self.tabs.web_channels_for("selected-client"), {})
+
     def test_log_power_is_isolated_by_profile_and_expires_with_connection(self):
         self.tabs.set_log_power_channels({'a' * 32})
         self.tabs.update('selected-client', set(), {'email:selected@example.com'}, True,

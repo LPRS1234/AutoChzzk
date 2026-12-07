@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "AutoChzzk Web",
+  "version": "2.2.0",
+  "description": "섬 메뉴에서 치지직 방송을 확인하고 방송 시작과 종료를 자동 감지합니다.",
+  "minimum_chrome_version": "109",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "alarms",
+    "offscreen",
+    "storage",
+    "identity",
+    "identity.email"
+  ],
+  "host_permissions": [
+    "https://chzzk.naver.com/*",
+    "https://api.chzzk.naver.com/*",
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chzzk.naver.com/live/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "AutoChzzk 섬 열기"
+  },
+  "commands": {
+    "toggle-island": { "suggested_key": { "default": "Alt+M" }, "description": "AutoChzzk 섬 열기 또는 닫기" }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

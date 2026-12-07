@@ -1370,6 +1370,7 @@ class AutoChzzkApp:
         self.root.after(500, self._load_channel_photos)
 
     def _update_channel_count(self) -> None:
+        CHROME_TABS.set_web_channels({channel["id"]: channel.get("name", channel["id"]) for channel in self.channels if channel.get("enabled")})
         enabled_count = sum(bool(channel.get("enabled")) for channel in self.channels)
         self.count_label.configure(text=f"등록 {len(self.channels)}개 · 감지 {enabled_count}개")
 
