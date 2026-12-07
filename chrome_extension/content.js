@@ -11,8 +11,25 @@ const heartbeat = () => {
   }
 };
 heartbeat();
-setInterval(heartbeat, 2000);
+setInterval(() => {
+  heartbeat();
+  if (!monitorPlayer || !chrome.runtime?.id || !location.pathname.startsWith("/live/")) return;
+  const skip = findPlayerButton(/^(?:광고\s*)?건너뛰기$|^skip ads?$/i);
+  if (skip) {
+    if (skip !== lastSkipButton) {
+      lastSkipButton = skip;
+      skip.click();
+      requestAutoplay();
+    }
+  } else {
+    lastSkipButton = null;
+    if (!playbackStarted && !autoplayRequested) tryAutoplay();
+  }
+}, 2000);
 
+let monitorPlayer = false;
+let playbackStarted = false;
+let lastSkipButton = null;
 let autoplayRequested = false;
 let autoplayRetryTimer = null;
 let autoplayStopTimer = null;
@@ -20,9 +37,27 @@ let autoplayStopTimer = null;
 const AUTOPLAY_RETRY_INTERVAL_MS = 1_000;
 const AUTOPLAY_RETRY_DURATION_MS = 30_000;
 
+function findPlayerButton(pattern) {
+  return [...document.querySelectorAll('button, [role="button"]')].find((button) =>
+    !button.disabled && button.getAttribute("aria-disabled") !== "true" &&
+    button.getClientRects().length > 0 &&
+    getComputedStyle(button).visibility === "visible" &&
+    [button.getAttribute("aria-label"), button.getAttribute("title"), button.textContent]
+      .some((label) => label && pattern.test(label.trim()))
+  );
+}
+
 function tryAutoplay() {
   const video = document.querySelector("video");
-  if (!video || !video.paused) return;
+  if (video && !video.paused) {
+    playbackStarted = true;
+    return;
+  }
+  const playButton = findPlayerButton(/^(?:재생(?:하기)?|(?:방송|라이브|동영상)\s*(?:시작|재생)(?:하기)?|play)$/i);
+  if (!video) {
+    playButton?.click();
+    return;
+  }
 
   // Chrome always permits muted autoplay, including in a background tab.
   // Keep all three values aligned because the CHZZK player may inspect either
@@ -32,10 +67,6 @@ function tryAutoplay() {
   video.autoplay = true;
   video.setAttribute("muted", "");
 
-  const playButton = [...document.querySelectorAll("button")].find((button) => {
-    const label = button.getAttribute("aria-label") || button.getAttribute("title") || button.textContent || "";
-    return /^(재생|재생하기|play)$/i.test(label.trim());
-  });
   playButton?.click();
   const playRequest = video.play();
   playRequest?.catch(() => {
@@ -53,6 +84,7 @@ function stopAutoplayRetries() {
 }
 
 function requestAutoplay() {
+  monitorPlayer = true;
   if (autoplayRequested) return;
   autoplayRequested = true;
   autoplayRetryTimer = setInterval(tryAutoplay, AUTOPLAY_RETRY_INTERVAL_MS);

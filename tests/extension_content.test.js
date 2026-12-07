@@ -11,6 +11,8 @@ function makeContent() {
   let messageListener;
   const page = { video: null, buttons: [] };
   const context = vm.createContext({
+    location: { pathname: "/live/test" },
+    getComputedStyle() { return { visibility: "visible" }; },
     chrome: {
       runtime: {
         id: "synthetic-extension",
@@ -20,7 +22,7 @@ function makeContent() {
     },
     document: {
       querySelector(selector) { return selector === "video" ? page.video : null; },
-      querySelectorAll(selector) { return selector === "button" ? page.buttons : []; },
+      querySelectorAll() { return page.buttons; },
     },
     setInterval(callback, delay) {
       const timer = { callback, delay, cleared: false };
@@ -73,6 +75,7 @@ test("an autoplay request starts the broadcast muted", () => {
   content.page.video = video;
   content.page.buttons = [{
     textContent: "재생하기",
+    getClientRects() { return [1]; },
     getAttribute() { return ""; },
     click() {
       assert.equal(video.muted, true);
@@ -98,6 +101,30 @@ test("autoplay retries when the CHZZK player appears late", () => {
 
   assert.equal(video.playCalls, 1);
   assert.equal(content.timeouts.some((timer) => timer.delay === 30_000), true);
+});
+
+test("only an auto-opened tab clicks an enabled skip button after startup", () => {
+  const content = makeContent();
+  let clicks = 0;
+  const button = {
+    textContent: "광고 건너뛰기",
+    getClientRects() { return [1]; },
+    getAttribute() { return ""; },
+    click() { clicks++; },
+  };
+  content.page.buttons = [button];
+  const tick = content.intervals[0].callback;
+  tick();
+  assert.equal(clicks, 0);
+  content.send({ type: "attempt-autoplay" });
+  content.timeouts[0].callback();
+  button.disabled = true;
+  tick();
+  assert.equal(clicks, 0);
+  button.disabled = false;
+  tick();
+  tick();
+  assert.equal(clicks, 1);
 });
 
 test("duplicate autoplay messages do not start duplicate retry loops", () => {

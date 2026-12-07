@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 
-UNRELEASED_NOTES: tuple[str, ...] = ()
+UNRELEASED_NOTES: tuple[str, ...] = (
+    "자동으로 연 방송 탭에서 재생 버튼과 활성화된 광고 건너뛰기 버튼을 자동으로 누릅니다.",
+)
 
 
 RELEASE_NOTES: tuple[tuple[str, tuple[str, ...]], ...] = (
