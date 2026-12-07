@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 UNRELEASED_NOTES: tuple[str, ...] = (
+    "웹 섬 메뉴에서 채널명으로 검색해 등록할 수 있으며 화면 크기에 맞춰 메뉴를 작게 표시합니다.",
     "일반 웹페이지와 AutoChzzk 새 탭의 상단 중앙 로고를 클릭해 섬 메뉴를 열 수 있습니다.",
     "Chrome 새 탭에서 Alt+M을 누르면 같은 탭에서 섬 메뉴를 열고 닫습니다.",
     "AutoChzzk Web 확장과 연결하면 앱의 감지 채널을 전달하고, 앱 종료 후에는 웹 확장이 감지를 이어갑니다.",

@@ -100,6 +100,16 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     if (message.type === "island-state") return getWebState();
     if (message.type === "island-options") return chrome.runtime.openOptionsPage();
+    if (message.type === "island-search") {
+      const keyword = message.keyword?.trim();
+      if (!keyword) throw new Error("채널명을 입력해 주세요.");
+      const query = new URLSearchParams({ keyword, offset: "0", size: "10" });
+      const content = await chzzkContent("service/v1/search/channels?" + query);
+      if (!Array.isArray(content.data)) throw new Error("검색 결과를 확인할 수 없습니다.");
+      return content.data.map(row => row?.channel)
+        .filter(channel => channelPattern.test(channel?.channelId) && typeof channel.channelName === "string")
+        .map(channel => ({ id: channel.channelId, name: channel.channelName }));
+    }
     const id = message.id;
     if (!channelPattern.test(id)) throw new Error("채널 주소 또는 32자리 ID를 확인해 주세요.");
     if (message.type === "island-add") {
