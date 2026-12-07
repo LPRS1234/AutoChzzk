@@ -65,7 +65,9 @@
     host.remove();
     document.removeEventListener("keydown", escape, true);
     delete globalThis.closeAutoChzzkIsland;
-    if (location.href === chrome.runtime.getURL("island.html")) window.close();
+    if (location.href === chrome.runtime.getURL("island.html") + "#new-tab") {
+      chrome.tabs.getCurrent().then(tab => chrome.tabs.update(tab.id, { url: "chrome://newtab/" }));
+    } else if (location.href === chrome.runtime.getURL("island.html")) window.close();
     else previous?.focus();
   };
   const escape = event => { if (event.key === "Escape") close(); };
