@@ -17,6 +17,14 @@
     </form>
     <p id="status" role="status"></p>
     <p>연결 코드는 다른 사람에게 공유하지 마세요. 이 확장 프로그램의 설정 화면에만 입력하세요.</p>
+    <h2>자동으로 연 방송</h2>
+    <form id="volume-form">
+      <label for="start-volume">플레이어 시작 음량 (%)</label>
+      <input id="start-volume" type="number" min="0" max="100" step="1" placeholder="기본값" disabled>
+      <button id="save-volume" type="submit" disabled>음량 저장</button>
+    </form>
+    <p>0~100을 입력하세요. 비워 두면 기존 재생 방식을 사용합니다.</p>
+    <p id="volume-status" role="status"></p>
   </main>
   <script src="options.js"></script>
 </body>

@@ -68,6 +68,23 @@ function makeVideo() {
   return video;
 }
 
+test("start volume applies once per video, including the player after an ad", () => {
+  for (const percent of [0, 35, 100]) {
+    const content = makeContent();
+    content.page.video = { paused: false };
+    content.send({ type: "attempt-autoplay", startVolume: percent });
+    assert.equal(content.page.video.volume, percent / 100);
+    assert.equal(content.page.video.muted, percent === 0);
+    content.page.video.volume = 0.7;
+    const heartbeat = content.intervals.find(timer => timer.delay === 2000);
+    heartbeat.callback();
+    assert.equal(content.page.video.volume, 0.7);
+    content.page.video = { paused: false };
+    heartbeat.callback();
+    assert.equal(content.page.video.volume, percent / 100);
+  }
+});
+
 test("an autoplay request starts the broadcast muted", () => {
   const content = makeContent();
   const video = makeVideo();

@@ -192,7 +192,9 @@ async function requestAutoplay(tabId) {
   } catch {
     // Navigation may not have committed yet. The completed-tab event retries.
   }
-  chrome.tabs.sendMessage(tabId, { type: "attempt-autoplay" }).catch(() => {});
+  await storageReady;
+  const { startVolume } = await chrome.storage.local.get("startVolume");
+  chrome.tabs.sendMessage(tabId, { type: "attempt-autoplay", startVolume }).catch(() => {});
 }
 
 async function getAutoOpenedTabIds() {

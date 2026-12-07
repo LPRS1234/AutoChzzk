@@ -17,3 +17,22 @@ document.getElementById("pairing-form").addEventListener("submit", async (event)
     status.textContent = "연결 코드를 저장하지 못했습니다. 확장 프로그램을 새로고침한 뒤 다시 시도해 주세요.";
   }
 });
+
+const volumeInput = document.getElementById("start-volume");
+const volumeStatus = document.getElementById("volume-status");
+chrome.storage.local.get("startVolume").then(({ startVolume }) => {
+  volumeInput.value = startVolume ?? "";
+  volumeInput.disabled = false;
+  document.getElementById("save-volume").disabled = false;
+}).catch(() => { volumeStatus.textContent = "시작 음량을 불러오지 못했습니다."; });
+
+document.getElementById("volume-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    if (volumeInput.value === "") await chrome.storage.local.remove("startVolume");
+    else await chrome.storage.local.set({ startVolume: volumeInput.valueAsNumber });
+    volumeStatus.textContent = "다음에 자동으로 여는 방송부터 적용됩니다.";
+  } catch {
+    volumeStatus.textContent = "시작 음량을 저장하지 못했습니다.";
+  }
+});

@@ -14,6 +14,7 @@ heartbeat();
 setInterval(() => {
   heartbeat();
   if (!monitorPlayer || !chrome.runtime?.id || !location.pathname.startsWith("/live/")) return;
+  applyStartVolume(document.querySelector("video"));
   const skip = findPlayerButton(/^(?:광고\s*)?건너뛰기$|^skip ads?$/i);
   if (skip) {
     if (skip !== lastSkipButton) {
@@ -28,6 +29,15 @@ setInterval(() => {
 }, 2000);
 
 let monitorPlayer = false;
+let startVolume;
+const initializedVideos = new WeakSet();
+
+function applyStartVolume(video) {
+  if (!video || startVolume === undefined || initializedVideos.has(video)) return;
+  video.volume = startVolume / 100;
+  video.muted = startVolume === 0;
+  initializedVideos.add(video);
+}
 let playbackStarted = false;
 let lastSkipButton = null;
 let autoplayRequested = false;
@@ -49,6 +59,7 @@ function findPlayerButton(pattern) {
 
 function tryAutoplay() {
   const video = document.querySelector("video");
+  applyStartVolume(video);
   if (video && !video.paused) {
     playbackStarted = true;
     return;
@@ -62,16 +73,20 @@ function tryAutoplay() {
   // Chrome always permits muted autoplay, including in a background tab.
   // Keep all three values aligned because the CHZZK player may inspect either
   // the DOM attribute or the current/default media properties while mounting.
-  video.muted = true;
-  video.defaultMuted = true;
+  if (startVolume === undefined) {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute("muted", "");
+  }
   video.autoplay = true;
-  video.setAttribute("muted", "");
 
   playButton?.click();
   const playRequest = video.play();
-  playRequest?.catch(() => {
-    // The player may not have attached its stream yet. The timer below retries
-    // while the CHZZK page finishes mounting.
+  playRequest?.catch((error) => {
+    if (error?.name === "NotAllowedError" && video.paused && !video.muted) {
+      video.muted = true;
+      video.play()?.catch(() => {});
+    }
   });
 }
 
@@ -93,5 +108,9 @@ function requestAutoplay() {
 }
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === "attempt-autoplay") requestAutoplay();
+  if (message?.type !== "attempt-autoplay") return;
+  if (!monitorPlayer && Number.isInteger(message.startVolume) && message.startVolume >= 0 && message.startVolume <= 100) {
+    startVolume = message.startVolume;
+  }
+  requestAutoplay();
 });
